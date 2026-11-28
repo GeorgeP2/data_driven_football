@@ -81,6 +81,17 @@ def build_parser() -> argparse.ArgumentParser:
             "pass a number only to override it."
         ),
     )
+    parser.add_argument(
+        "--defence-club-cap",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Hold at most N goalkeepers and defenders from one club, so one conceded goal "
+            "cannot blank a whole defence. Off by default. A club you already hold more than N "
+            "from is not forced into a sale, only kept from being added to."
+        ),
+    )
     parser.add_argument("--no-chips", action="store_true", help="Do not suggest playing a chip.")
     parser.add_argument(
         "--used-chips",
@@ -562,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
             purchase_prices=purchase_prices,
             bank_tenths=bank,
             free_transfers=free_transfers,
+            defence_club_cap=args.defence_club_cap,
             bench_weights=(
                 BenchWeights.uniform(args.bench_weight)
                 if args.bench_weight is not None
@@ -601,6 +613,7 @@ def main(argv: list[str] | None = None) -> int:
                     purchase_prices=purchase_prices,
                     bank_tenths=bank,
                     free_transfers=free_transfers,
+                    defence_club_cap=args.defence_club_cap,
                     bench_weights=(
                         BenchWeights.uniform(args.bench_weight)
                         if args.bench_weight is not None

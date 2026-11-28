@@ -57,6 +57,9 @@ each position to its most promising candidates (by best expected points anywhere
 plus everyone currently owned, keeps the solve fast without meaningfully changing the answer —
 the 41st-best midfielder was never going into the squad."""
 
+DEFENSIVE_POSITIONS = (GOALKEEPER, "DEF")
+"""The positions that share a clean sheet, and so score or blank together."""
+
 TRANSFER_TIEBREAK = 1
 """A hundredth of a point per transfer, to break ties toward holding rather than churning."""
 
@@ -88,6 +91,33 @@ def _shortlist(
     return [by_id[i] for i in sorted(shortlisted) if i in by_id]
 
 
+def _cap_defence_per_club(
+    model: cp_model.CpModel,
+    pool: Sequence[Player],
+    squad: dict[tuple[int, int], cp_model.IntVar],
+    week: int,
+    cap: int,
+    owned: set[int],
+) -> None:
+    """Hold at most `cap` goalkeepers and defenders from any one club in this week of the plan.
+
+    A club the manager already holds more than `cap` from is treated differently, because a hard
+    limit there would force a sale, and usually a hit, the week the option is switched on. For
+    that club the plan may either get down to the cap or buy nobody new into that defence: the
+    stack can be kept or run down, never topped up.
+    """
+    for team_id in sorted({p.team_id for p in pool}):
+        defence = [p for p in pool if p.team_id == team_id and p.position in DEFENSIVE_POSITIONS]
+        held = sum(squad[(p.id, week)] for p in defence)
+        if sum(1 for p in defence if p.id in owned) <= cap:
+            model.Add(held <= cap)
+            continue
+        newcomers = sum(squad[(p.id, week)] for p in defence if p.id not in owned)
+        within_cap = model.NewBoolVar(f"defence_within_cap_{team_id}_{week}")
+        model.Add(held <= cap).OnlyEnforceIf(within_cap)
+        model.Add(newcomers == 0).OnlyEnforceIf(within_cap.Not())
+
+
 def plan_transfers(
     views: Sequence[GameweekView],
     points_by_gameweek: dict[int, dict[int, float]],
@@ -99,6 +129,7 @@ def plan_transfers(
     bank_tenths: int,
     free_transfers: int,
     wildcard: bool = False,
+    defence_club_cap: int | None = None,
     bench_weights: BenchWeights = DEFAULT_BENCH_WEIGHTS,
     discount: float = DEFAULT_DISCOUNT,
     timeout_seconds: float = DEFAULT_SOLVER_TIMEOUT_SECONDS,
@@ -118,12 +149,21 @@ def plan_transfers(
             its moves over the horizon rather than spend them at once. Measured on a
             rebuild-from-nothing fixture, that proxy made the "wildcard" worth 19 points *less*
             than not playing one.
+        defence_club_cap: The most goalkeepers and defenders to hold from one club. None, the
+            default, leaves only the game's own per-club limit. A defence shares its clean
+            sheet, so three from one club score or blank together; capping at two trades almost
+            no forecast points for steadier weeks. Replayed over 2024-25 and 2025-26 the capped
+            planner forecast 14 fewer and 6 more points and scored 6 fewer and 52 more, neither
+            distinguishable from noise, with slightly better worst weeks. A squad already over
+            the cap is not forced to sell: see `_cap_defence_per_club`.
 
     Raises:
-        ValueError: if the current squad is not a legal starting point.
+        ValueError: if the current squad is not a legal starting point, or the cap is below one.
     """
     if not views:
         raise ValueError("Cannot plan over an empty horizon")
+    if defence_club_cap is not None and defence_club_cap < 1:
+        raise ValueError(f"defence_club_cap must be at least 1, got {defence_club_cap}")
     if len(current_squad_ids) != rules.squad_size:
         raise ValueError(
             f"The current squad must hold {rules.squad_size} players, got {len(current_squad_ids)}"
@@ -197,6 +237,9 @@ def plan_transfers(
         for team_id in {p.team_id for p in pool}:
             of_team = [p for p in pool if p.team_id == team_id]
             model.Add(sum(squad[(p.id, t)] for p in of_team) <= rules.club_limit)
+
+        if defence_club_cap is not None:
+            _cap_defence_per_club(model, pool, squad, t, defence_club_cap, current_squad_ids)
 
         # The bench is not four equal places: the first substitute comes on in about half of all
         # gameweeks, the reserve keeper almost never. Give each outfielder a "am I first on the
