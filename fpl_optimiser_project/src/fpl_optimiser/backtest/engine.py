@@ -141,6 +141,11 @@ def _consider_chips(
             1 for player_id in state.squad_ids if view.fixture_count(player_id) > 0
         ),
         wildcard_gain=wildcard_gain,
+        free_hit_gain=(
+            free_hit.squad.starting_expected_points - squad.starting_expected_points
+            if free_hit is not None
+            else 0.0
+        ),
     )
     chip = chip_decision.chip
     if chip is None:
