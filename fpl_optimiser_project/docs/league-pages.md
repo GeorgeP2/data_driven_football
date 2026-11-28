@@ -60,5 +60,24 @@ the existing artifacts so the links stay the same:
 - The Boys FPL — https://claude.ai/artifact/RxGhGZqzjEyhp4dAsh5xmN
 - THG Ing League — https://claude.ai/artifact/T5C8hPe8qUqpbkwfNBZgDD
 
+## Gameweek simulation (not for the pages)
+
+Once a deadline has passed and picks are public, `simulate` draws the gameweek 10,000 times from
+the points model's components. Each match score is drawn once and shared by everyone in that
+match. It prints each manager's score range, their chance of topping the week, and the standings
+after it. That is forecast output, so it stays in the terminal and off the pages.
+
+```
+PYTHONPATH=src python -m fpl_optimiser.leagues.simulate --gameweek 12
+PYTHONPATH=src python -m fpl_optimiser.leagues.sim_backtest --team-id <your-entry-id>
+```
+
+`sim_backtest` re-runs every finished gameweek from its own deadline and scores the results
+against what actually happened. Over GW2-11 of 2026-27, it ordered managers within a week
+moderately well (correlation 0.38). Head to head it did no better than a coin, and real gaps
+were 1.24× the simulated spread. `simulate.GAP_WIDEN` is set from that number, so re-measure it
+as the season goes on. Injury flags come from the advisor's bootstrap snapshots in
+`outputs/snapshots/`. There are none before GW8, and those weeks forecast noticeably worse.
+
 Entry ids are reissued every season. Update them in `leagues.json`, which the notebook reads too.
 The export fails, listing the current ids, if an entry is no longer in its league.
