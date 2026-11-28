@@ -26,8 +26,9 @@ from fpl_optimiser.backtest.chips import Chip, ChipState, choose_chip
 from fpl_optimiser.backtest.history import GameweekRecord
 from fpl_optimiser.backtest.planner import DEFAULT_DISCOUNT, DEFAULT_HORIZON, plan_transfers
 from fpl_optimiser.backtest.points_model import PointsModel
-from fpl_optimiser.backtest.transfers import PlannedGameweek
+from fpl_optimiser.backtest.transfers import PlannedGameweek, optimise_transfers
 from fpl_optimiser.backtest.wildcard import wildcard_gain
+from fpl_optimiser.expected_points import StaticProvider
 from fpl_optimiser.live import (
     MODEL_FROM_GAMEWEEK,
     early_season_forecast,
@@ -79,6 +80,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Free transfers you have banked. Derived from your transfer history by default; "
             "pass a number only to override it."
+        ),
+    )
+    parser.add_argument(
+        "--defence-club-cap",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Hold at most N goalkeepers and defenders from one club, so one conceded goal "
+            "cannot blank a whole defence. Off by default. A club you already hold more than N "
+            "from is not forced into a sale, only kept from being added to."
         ),
     )
     parser.add_argument("--no-chips", action="store_true", help="Do not suggest playing a chip.")
@@ -562,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
             purchase_prices=purchase_prices,
             bank_tenths=bank,
             free_transfers=free_transfers,
+            defence_club_cap=args.defence_club_cap,
             bench_weights=(
                 BenchWeights.uniform(args.bench_weight)
                 if args.bench_weight is not None
@@ -581,6 +594,20 @@ def main(argv: list[str] | None = None) -> int:
             state = ChipState()
             for name in args.used_chips:
                 state.play(Chip(name), gameweek)
+            # A free hit is built for this week alone, so it is the single-gameweek solve with
+            # the transfer limit lifted — the same one the backtest engine uses.
+            free_hit = None
+            if state.available(Chip.FREE_HIT, gameweek):
+                free_hit = optimise_transfers(
+                    list(views[0].pool),
+                    rules,
+                    transfer_rules,
+                    StaticProvider(points_by_player_id=points_by_gameweek[gameweek]),
+                    current_squad_ids=set(squad_ids),
+                    purchase_prices=purchase_prices,
+                    bank_tenths=bank,
+                    free_transfers=rules.squad_size,
+                )
             chip_decision = choose_chip(
                 gameweek,
                 # The whole season, not `history.gameweeks`: that stops at the planning
@@ -601,14 +628,25 @@ def main(argv: list[str] | None = None) -> int:
                     purchase_prices=purchase_prices,
                     bank_tenths=bank,
                     free_transfers=free_transfers,
+                    defence_club_cap=args.defence_club_cap,
                     bench_weights=(
                         BenchWeights.uniform(args.bench_weight)
                         if args.bench_weight is not None
                         else DEFAULT_BENCH_WEIGHTS
                     ),
                 ),
+                free_hit_gain=(
+                    free_hit.squad.starting_expected_points
+                    - decision.squad.starting_expected_points
+                    if free_hit is not None
+                    else 0.0
+                ),
             )
             chip, chip_reason = chip_decision.chip, chip_decision.reason
+            if chip is Chip.FREE_HIT and free_hit is not None:
+                # Show the squad the chip lends for the week, not the plan it sets aside.
+                decision = free_hit
+                weeks = [gameweek]
 
     except (RuntimeError, ValueError) as exc:
         raise SystemExit(f"fpl-advise: {exc}") from exc
@@ -629,7 +667,11 @@ def main(argv: list[str] | None = None) -> int:
             chip,
             chip_reason,
             gameweek_points=points_by_gameweek[gameweek],
-            horizon_points=horizon_value(points_by_gameweek),
+            horizon_points=(
+                horizon_value(points_by_gameweek)
+                if len(weeks) > 1
+                else points_by_gameweek[gameweek]
+            ),
             horizon=weeks,
             plan=decision.plan,
         )

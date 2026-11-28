@@ -49,6 +49,7 @@ def wildcard_gain(
     purchase_prices: dict[int, int],
     bank_tenths: int,
     free_transfers: int,
+    defence_club_cap: int | None = None,
     bench_weights: BenchWeights = DEFAULT_BENCH_WEIGHTS,
 ) -> float:
     """Points the horizon is worth with a wildcard, over what it is worth without one.
@@ -83,6 +84,7 @@ def wildcard_gain(
             bank_tenths=bank_tenths,
             free_transfers=free_transfers,
             wildcard=chip,
+            defence_club_cap=defence_club_cap,
             bench_weights=bench_weights,
         ).horizon_value
 

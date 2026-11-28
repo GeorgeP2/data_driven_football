@@ -50,6 +50,12 @@ EARLIEST_CHIP_GAMEWEEK = 4
 last year's data — its forecasts are at their least trustworthy exactly when it is most tempted
 to act on them. Backtesting caught this: unguarded, it burned the triple captain in GW2."""
 
+FREE_HIT_THRESHOLD = 12.0
+"""Expected-points gain needed to play the free hit in a week *without* a blank: the best
+one-week squad's XI over the one you are fielding. In a half with no doubles or blanks it is
+small — 2.4 to 4.6 points a week over GW13-19 of 2026-27 — so this, like the bench boost's bar,
+in practice asks for a double gameweek. Until the deadline forces it, below."""
+
 FREE_HIT_MAX_PLAYERS = 9
 """Play the free hit when this many or fewer of your fifteen have a fixture — the classic use,
 rescuing a blank gameweek without wrecking the squad to do it.
@@ -110,15 +116,19 @@ def last_chance(gameweek: int, remaining_gameweeks: list[int]) -> bool:
     return not later
 
 
-def _urgency(gameweek: int, remaining_gameweeks: list[int]) -> float:
+def _urgency(gameweek: int, remaining_gameweeks: list[int], chips_in_hand: int = 1) -> float:
     """Scales a threshold down as the deadline nears: 1.0 early, 0.0 at the last chance.
 
     This is what stops the model hoarding chips into oblivion, which is the commonest way real
     managers waste them.
+
+    Only one chip can be played a week, so the last chance is not the last gameweek of the half
+    but the last one that leaves a week for every other chip still held. Counting only the
+    calendar, four chips held into GW19 got one played and lost three.
     """
     half = FIRST_HALF if _is_first_half(gameweek) else SECOND_HALF
     later = len([gw for gw in remaining_gameweeks if gw > gameweek and gw in half])
-    if later <= 0:
+    if later <= chips_in_hand - 1:
         return 0.0
     # Ease off over the last five gameweeks of the half rather than falling off a cliff.
     return min(1.0, later / 5)
@@ -139,6 +149,7 @@ def choose_chip(
     captain_expected_points: float,
     squad_with_fixtures: int,
     wildcard_gain: float,
+    free_hit_gain: float = 0.0,
 ) -> ChipDecision:
     """Pick at most one chip to play this gameweek.
 
@@ -147,23 +158,26 @@ def choose_chip(
     Args:
         squad_with_fixtures: How many of the fifteen you *currently hold* have a match. Measured
             before transfers, deliberately — see `FREE_HIT_MAX_PLAYERS`.
+        free_hit_gain: Expected points of the best one-week squad's XI over the planned one's,
+            captain doubled in both. Without it a free hit is only ever played into a blank, and
+            in a half that has none it expires unused.
     """
     if gameweek < EARLIEST_CHIP_GAMEWEEK:
         return ChipDecision(chip=None, reason="")
 
-    urgency = _urgency(gameweek, remaining_gameweeks)
+    chips_in_hand = sum(1 for chip in Chip if state.available(chip, gameweek))
+    urgency = _urgency(gameweek, remaining_gameweeks, chips_in_hand)
     candidates: list[tuple[float, Chip, str]] = []
 
-    if state.available(Chip.FREE_HIT, gameweek) and squad_with_fixtures <= FREE_HIT_MAX_PLAYERS:
-        # Roughly the points rescued: the players who would otherwise sit out entirely.
-        gain = float(15 - squad_with_fixtures) * 2
-        candidates.append(
-            (
-                gain,
-                Chip.FREE_HIT,
-                f"only {squad_with_fixtures} of your squad have a fixture",
-            )
-        )
+    if state.available(Chip.FREE_HIT, gameweek):
+        if squad_with_fixtures <= FREE_HIT_MAX_PLAYERS:
+            # Roughly the points rescued: the players who would otherwise sit out entirely.
+            gain = max(float(15 - squad_with_fixtures) * 2, free_hit_gain)
+            reason = f"only {squad_with_fixtures} of your squad have a fixture"
+            candidates.append((gain, Chip.FREE_HIT, reason))
+        elif free_hit_gain >= FREE_HIT_THRESHOLD * urgency:
+            reason = f"a one-week squad is worth {free_hit_gain:.1f} pts more"
+            candidates.append((free_hit_gain, Chip.FREE_HIT, reason))
 
     if (
         state.available(Chip.BENCH_BOOST, gameweek)
