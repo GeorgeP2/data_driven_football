@@ -239,3 +239,45 @@ class TestTheBacktestIsUnaffected:
 
         assert 1 in banned_now, "a red card in GW2 bans the player in GW3"
         assert 1 not in two_weeks_later, "by GW5 the ban has been served"
+
+
+class TestUnplayedFixturesInHistory:
+    """Planning while the previous gameweek is still being played.
+
+    FPL's element-summary history already lists fixtures that have not kicked off, with zero
+    minutes and no score. Read as played, they cut the availability of every player whose club
+    has not played yet, and record a 0-0 that never happened.
+    """
+
+    @staticmethod
+    def _row(round_number: int, *, played: bool) -> dict[str, object]:
+        return {
+            "round": round_number,
+            "was_home": True,
+            "opponent_team": 2,
+            "team_h_score": 1 if played else None,
+            "team_a_score": 0 if played else None,
+            "value": 50,
+            "total_points": 6 if played else 0,
+            "minutes": 90 if played else 0,
+            "starts": 1 if played else 0,
+        }
+
+    def test_a_fixture_still_to_kick_off_is_not_read_as_a_missed_match(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        payload = bootstrap_payload()
+        payload["events"] = [{"id": 1, "deadline_time": "2026-08-21T17:30:00Z", "finished": True}]
+        player_id = int(payload["elements"][0]["id"])
+        rows = [self._row(1, played=True), self._row(2, played=True), self._row(3, played=False)]
+        monkeypatch.setattr(
+            "fpl_optimiser.live._fetch_histories",
+            lambda *args, **kwargs: {player_id: rows},
+        )
+        monkeypatch.setattr(
+            "fpl_optimiser.live._fixtures_for", lambda gameweek: {1: [(2, True)], 2: [(1, False)]}
+        )
+
+        history = load_live_history(payload, GameRules.from_bootstrap(payload), gameweek=4)
+
+        assert history.view_at(4, known_through=3).stats(player_id).minutes == (90, 90)
