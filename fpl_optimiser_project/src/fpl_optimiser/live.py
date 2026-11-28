@@ -374,6 +374,11 @@ def load_live_history(
             round_number = int(row["round"])
             if round_number >= gameweek:
                 continue  # not yet played, as far as this plan is concerned
+            if row.get("team_h_score") is None:
+                # Planning mid-gameweek: FPL already lists the fixtures still to kick off, with
+                # zero minutes and no score. Kept, they read as a missed match and a 0-0, and
+                # every player on those clubs loses a third of their availability.
+                continue
             was_home = bool(row["was_home"])
             home, away = row.get("team_h_score") or 0, row.get("team_a_score") or 0
             records.append(
