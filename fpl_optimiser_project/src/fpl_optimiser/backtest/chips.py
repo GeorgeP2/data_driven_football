@@ -78,7 +78,11 @@ WILDCARD_FLOOR = 15.0
 """A wildcard is never worth playing for less than this, however close the deadline. Unlike the
 other three chips, a wildcard is not free: it tears up a squad you have spent transfers
 assembling. Letting the urgency decay collapse its threshold to nothing fired one for a 5.6-point
-gain, and the rebuilt squad was worse."""
+gain, and the rebuilt squad was worse.
+
+Except at the chip's last chance in a half (GW19, GW38): an unplayed wildcard is then worth
+nothing, and a GW19 rebuild still leaves the second half's wildcard free for later, so any
+positive gain over the free-transfer path is taken."""
 
 
 @dataclass
@@ -207,10 +211,12 @@ def choose_chip(
         )
 
     weeks_left = len([gw for gw in remaining_gameweeks if gw > gameweek])
+    wildcard_floor = 0.0 if last_chance(gameweek, remaining_gameweeks) else WILDCARD_FLOOR
     if (
         state.available(Chip.WILDCARD, gameweek)
         and weeks_left >= MINIMUM_GAMEWEEKS_TO_EXPLOIT
-        and wildcard_gain >= max(WILDCARD_THRESHOLD * urgency, WILDCARD_FLOOR)
+        and wildcard_gain > 0.0
+        and wildcard_gain >= max(WILDCARD_THRESHOLD * urgency, wildcard_floor)
     ):
         candidates.append(
             (
