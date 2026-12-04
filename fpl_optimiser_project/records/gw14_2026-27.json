@@ -1,0 +1,198 @@
+{
+  "season": "2026-27",
+  "gameweek": 14,
+  "entry_id": 552800,
+  "deadline_utc": "2026-12-05T11:00:00Z",
+  "recorded_utc": "2026-12-04",
+  "provenance": {
+    "command": "python -m fpl_optimiser.cli_advise --team-id 552800 --log-forecast outputs/forecast_log",
+    "horizon": 5,
+    "free_transfers_derived": 1,
+    "note": "Run 2026-12-04, the evening before the deadline, after GW13 was marked finished (known_through_gameweek 13). No player in the squad or Gibbs-White carried an injury flag at the time."
+  },
+  "status": "PENDING",
+  "status_note": "Recommendation only. Not yet confirmed against entry/552800/event/14/picks/.",
+  "recommendation": {
+    "transfers": [
+      {
+        "out": "Mbeumo",
+        "out_id": 427,
+        "in": "Gibbs-White",
+        "in_id": 480,
+        "cost": 0
+      }
+    ],
+    "hit_taken": 0,
+    "captain": "Haaland",
+    "vice": "Evanilson",
+    "chip": null,
+    "departed_from_advisor": null,
+    "reasoning": "Mbeumo has been withdrawn early in three straight weeks (21 minutes in GW11, half time in GW12 and GW13), so his minutes forecast and xP (2.46) have collapsed. Gibbs-White (4.34 xP, NFO v BHA at home) is the advisor's best like-for-like midfielder for the £0.2m difference; the planner values the swap at +8.0 xP over GW14-18. plan_gw13 had Mbeumo -> Gomez for GW15; the re-plan brings the sale forward and changes the buy. Haaland captain: top of the pool at 5.93 xP. Raya returns in goal over Kinsky (3.79 vs 3.11). Konsa (2.27) drops to the bench after not playing in GW13.",
+    "deferred": "plan_gw13's GW14 move, Emersonn -> Calvert-Lewin, is dropped; Emersonn's sale is now planned as Emersonn -> Barry in GW17.",
+    "plan_ahead": "GW15 Tavernier -> Gomez; GW16 Konsa -> Hill; GW17 Emersonn -> Barry; GW18 Ajayi -> Muharemović (records/plan_gw14_2026-27.json).",
+    "caveats": "Budget assumes market prices (sell-on fee not applied). Gibbs-White rose £0.1m this gameweek and had ~138k net transfers in at recording, so may rise again overnight; still affordable with £1.9m in the bank. Captain must be set by hand: GW13 lost 5 points to a captain left over from GW12."
+  },
+  "xi": [
+    {
+      "pos": "GK",
+      "name": "Raya",
+      "id": 1,
+      "team": "ARS",
+      "opp": "TOT(A)",
+      "xp": 3.79
+    },
+    {
+      "pos": "DEF",
+      "name": "Silva",
+      "id": 566,
+      "team": "BOU",
+      "opp": "HUL(H)",
+      "xp": 4.83
+    },
+    {
+      "pos": "DEF",
+      "name": "Gabriel",
+      "id": 4,
+      "team": "ARS",
+      "opp": "TOT(A)",
+      "xp": 4.59
+    },
+    {
+      "pos": "DEF",
+      "name": "De Cuyper",
+      "id": 115,
+      "team": "BHA",
+      "opp": "NFO(A)",
+      "xp": 3.54
+    },
+    {
+      "pos": "MID",
+      "name": "Groß",
+      "id": 124,
+      "team": "BHA",
+      "opp": "NFO(A)",
+      "xp": 4.41
+    },
+    {
+      "pos": "MID",
+      "name": "Gibbs-White",
+      "id": 480,
+      "team": "NFO",
+      "opp": "BHA(H)",
+      "xp": 4.34
+    },
+    {
+      "pos": "MID",
+      "name": "Doku",
+      "id": 400,
+      "team": "MCI",
+      "opp": "BRE(A)",
+      "xp": 4.13
+    },
+    {
+      "pos": "MID",
+      "name": "Tavernier",
+      "id": 68,
+      "team": "BOU",
+      "opp": "HUL(H)",
+      "xp": 3.79
+    },
+    {
+      "pos": "MID",
+      "name": "Rudoni",
+      "id": 183,
+      "team": "COV",
+      "opp": "MUN(A)",
+      "xp": 3.7
+    },
+    {
+      "pos": "FWD",
+      "name": "Haaland",
+      "id": 411,
+      "team": "MCI",
+      "opp": "BRE(A)",
+      "xp": 5.93,
+      "captain": true
+    },
+    {
+      "pos": "FWD",
+      "name": "Evanilson",
+      "id": 79,
+      "team": "BOU",
+      "opp": "HUL(H)",
+      "xp": 4.95,
+      "vice": true
+    }
+  ],
+  "bench": [
+    {
+      "order": 1,
+      "pos": "GK",
+      "name": "Kinsky",
+      "id": 496,
+      "team": "TOT",
+      "opp": "ARS(H)",
+      "xp": 3.11
+    },
+    {
+      "order": 2,
+      "pos": "FWD",
+      "name": "Emersonn",
+      "id": 316,
+      "team": "IPS",
+      "opp": "LEE(A)",
+      "xp": 2.47
+    },
+    {
+      "order": 3,
+      "pos": "DEF",
+      "name": "Konsa",
+      "id": 31,
+      "team": "ARS",
+      "opp": "TOT(A)",
+      "xp": 2.27
+    },
+    {
+      "order": 4,
+      "pos": "DEF",
+      "name": "Ajayi",
+      "id": 279,
+      "team": "HUL",
+      "opp": "BOU(A)",
+      "xp": 2.21
+    }
+  ],
+  "totals": {
+    "xi_raw": 48.0,
+    "captain_bonus": 5.93,
+    "xi_forecast_captain_doubled": 53.9,
+    "advisor_printed_forecast": 53.9,
+    "gw_average_prior_weeks": [
+      45,
+      47,
+      55,
+      35,
+      46,
+      43
+    ]
+  },
+  "counterfactuals_for_scoring": {
+    "no_transfer": {
+      "keep": "Mbeumo",
+      "keep_id": 427,
+      "xp": 2.46,
+      "note": "Hold: Mbeumo would sit on the bench behind Rudoni (3.70); the XI loses Gibbs-White's 4.34 for Emersonn's 2.47."
+    },
+    "previous_plan": {
+      "name": "Gomez",
+      "id": 127,
+      "note": "plan_gw13 sold Mbeumo for Gomez a week later."
+    },
+    "vice_alternative": {
+      "name": "Evanilson",
+      "id": 79,
+      "xp": 4.95,
+      "note": "Second-highest xP in the XI; ep_next's choice among the 15 in GW13 as well."
+    }
+  }
+}

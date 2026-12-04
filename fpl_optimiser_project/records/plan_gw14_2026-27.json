@@ -1,0 +1,67 @@
+{
+ "season": "2026-27",
+ "planned_at_gameweek": 14,
+ "source": "cli_advise --log-forecast",
+ "weeks": [
+  {
+   "gameweek": 14,
+   "transfers": [
+    {
+     "out": "Mbeumo",
+     "out_id": 427,
+     "in": "Gibbs-White",
+     "in_id": 480
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 15,
+   "transfers": [
+    {
+     "out": "Tavernier",
+     "out_id": 68,
+     "in": "Gomez",
+     "in_id": 127
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 16,
+   "transfers": [
+    {
+     "out": "Konsa",
+     "out_id": 31,
+     "in": "Hill",
+     "in_id": 60
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 17,
+   "transfers": [
+    {
+     "out": "Emersonn",
+     "out_id": 316,
+     "in": "Barry",
+     "in_id": 249
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 18,
+   "transfers": [
+    {
+     "out": "Ajayi",
+     "out_id": 279,
+     "in": "Muharemović",
+     "in_id": 334
+    }
+   ],
+   "hits": 0
+  }
+ ]
+}
