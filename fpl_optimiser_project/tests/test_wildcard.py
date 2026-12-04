@@ -121,6 +121,34 @@ class TestItReachesTheChipDecision:
         assert self._decide(60.0) is Chip.WILDCARD
 
 
+class TestTheLastChance:
+    """At GW19 the floor drops: an unplayed wildcard is about to be worth nothing."""
+
+    @staticmethod
+    def _decide(gameweek: int, gain: float) -> Chip | None:
+        state = ChipState()
+        for chip in (Chip.FREE_HIT, Chip.BENCH_BOOST, Chip.TRIPLE_CAPTAIN):
+            state.play(chip, 16)
+        return choose_chip(
+            gameweek,
+            list(range(1, 39)),
+            state,
+            bench_expected_points=0.0,
+            captain_expected_points=0.0,
+            squad_with_fixtures=15,
+            wildcard_gain=gain,
+        ).chip
+
+    def test_a_small_gain_fires_at_gw19(self) -> None:
+        assert self._decide(19, 4.0) is Chip.WILDCARD
+
+    def test_the_same_gain_is_held_the_week_before(self) -> None:
+        assert self._decide(18, 4.0) is None
+
+    def test_no_gain_still_does_not_fire(self) -> None:
+        assert self._decide(19, 0.0) is None
+
+
 class TestTheChipIsModelledNotApproximated:
     """Regression: a wildcard is not "a lot of free transfers".
 
