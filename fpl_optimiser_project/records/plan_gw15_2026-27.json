@@ -1,0 +1,67 @@
+{
+ "season": "2026-27",
+ "planned_at_gameweek": 15,
+ "source": "cli_advise --log-forecast",
+ "weeks": [
+  {
+   "gameweek": 15,
+   "transfers": [
+    {
+     "out": "Doku",
+     "out_id": 400,
+     "in": "Gomez",
+     "in_id": 127
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 16,
+   "transfers": [
+    {
+     "out": "Ajayi",
+     "out_id": 279,
+     "in": "Muharemović",
+     "in_id": 334
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 17,
+   "transfers": [
+    {
+     "out": "Emersonn",
+     "out_id": 316,
+     "in": "Barry",
+     "in_id": 249
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 18,
+   "transfers": [
+    {
+     "out": "Konsa",
+     "out_id": 31,
+     "in": "Murillo",
+     "in_id": 472
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 19,
+   "transfers": [
+    {
+     "out": "Rudoni",
+     "out_id": 183,
+     "in": "Madueke",
+     "in_id": 16
+    }
+   ],
+   "hits": 0
+  }
+ ]
+}
