@@ -1,0 +1,197 @@
+{
+ "season": "2026-27",
+ "gameweek": 15,
+ "entry_id": 552800,
+ "deadline_utc": "2026-12-12T13:30:00Z",
+ "recorded_utc": "2026-12-11",
+ "provenance": {
+  "command": "python -m fpl_optimiser.cli_advise --team-id 552800 --log-forecast outputs/forecast_log",
+  "horizon": 5,
+  "free_transfers_derived": 1,
+  "note": "Run 2026-12-11, the evening before the deadline, after GW14 was marked finished (known_through_gameweek 14). No player in the squad or Gomez (BHA, id 127) carried an injury flag at the time. GW14 was played as advised (Mbeumo -> Gibbs-White, Haaland captain, same XI)."
+ },
+ "status": "PENDING",
+ "status_note": "Recommendation only. Not yet confirmed against entry/552800/event/15/picks/.",
+ "recommendation": {
+  "transfers": [
+   {
+    "out": "Doku",
+    "out_id": 400,
+    "in": "Gomez",
+    "in_id": 127,
+    "cost": 0
+   }
+  ],
+  "hit_taken": 0,
+  "captain": "Haaland",
+  "vice": "Groß",
+  "chip": null,
+  "departed_from_advisor": null,
+  "reasoning": "Doku did not start in GW14 (24 minutes off the bench) after being withdrawn at 66 and 81 minutes in GW12-13, so his xP has fallen to 3.09 and he would no longer make the XI. Gomez (4.18 xP, BHA v EVE at home) is £2.4m cheaper; the planner values the swap at +4.3 xP over GW15-19 and the bank rises to £4.1m. plan_gw14 had Tavernier -> Gomez for GW15; the re-plan keeps the buy and changes the sale. Haaland captain: top of the pool at 6.39 xP (MCI v CHE at home). Kinsky returns in goal over Raya (3.53 vs 3.25). Ajayi and Rudoni come into the XI; Tavernier (3.11) drops to the bench.",
+  "chip_reasoning": "All four first-half chips are still in hand and no gameweek in GW15-19 has a double or a blank. At GW15 urgency is 0.8 (four chips, four later weeks in the half), so the bars were: bench boost 14.4 (bench 12.0), triple captain 8.8 (Haaland 6.39), free hit 9.6 (gain 3.9), wildcard 20 (gain 5.55). None cleared. From GW16, with four chips and three weeks after it, urgency drops to zero and one chip should be played each week through GW19.",
+  "deferred": "plan_gw14's GW15 sale of Tavernier is dropped, and its GW16 Konsa -> Hill becomes Konsa -> Murillo in GW18.",
+  "plan_ahead": "GW16 Ajayi -> Muharemović; GW17 Emersonn -> Barry; GW18 Konsa -> Murillo; GW19 Rudoni -> Madueke (records/plan_gw15_2026-27.json).",
+  "caveats": "Budget assumes market prices (sell-on fee not applied). Two players called Gomez exist; the buy is Brighton's (£5.1m, id 127), not the £4.9m one (id 359). Captain must be set by hand: GW13 lost 5 points to a captain left over from GW12."
+ },
+ "xi": [
+  {
+   "pos": "GK",
+   "name": "Kinsky",
+   "id": 496,
+   "team": "TOT",
+   "opp": "HUL(A)",
+   "xp": 3.53
+  },
+  {
+   "pos": "DEF",
+   "name": "De Cuyper",
+   "id": 115,
+   "team": "BHA",
+   "opp": "EVE(H)",
+   "xp": 4.46
+  },
+  {
+   "pos": "DEF",
+   "name": "Gabriel",
+   "id": 4,
+   "team": "ARS",
+   "opp": "BOU(H)",
+   "xp": 4.19
+  },
+  {
+   "pos": "DEF",
+   "name": "Silva",
+   "id": 566,
+   "team": "BOU",
+   "opp": "ARS(A)",
+   "xp": 3.51
+  },
+  {
+   "pos": "DEF",
+   "name": "Ajayi",
+   "id": 279,
+   "team": "HUL",
+   "opp": "TOT(H)",
+   "xp": 3.32
+  },
+  {
+   "pos": "MID",
+   "name": "Groß",
+   "id": 124,
+   "team": "BHA",
+   "opp": "EVE(H)",
+   "xp": 5.04
+  },
+  {
+   "pos": "MID",
+   "name": "Gibbs-White",
+   "id": 480,
+   "team": "NFO",
+   "opp": "SUN(A)",
+   "xp": 4.46
+  },
+  {
+   "pos": "MID",
+   "name": "Gomez",
+   "id": 127,
+   "team": "BHA",
+   "opp": "EVE(H)",
+   "xp": 4.18
+  },
+  {
+   "pos": "MID",
+   "name": "Rudoni",
+   "id": 183,
+   "team": "COV",
+   "opp": "AVL(H)",
+   "xp": 3.85
+  },
+  {
+   "pos": "FWD",
+   "name": "Haaland",
+   "id": 411,
+   "team": "MCI",
+   "opp": "CHE(H)",
+   "xp": 6.39
+  },
+  {
+   "pos": "FWD",
+   "name": "Evanilson",
+   "id": 79,
+   "team": "BOU",
+   "opp": "ARS(A)",
+   "xp": 3.54
+  }
+ ],
+ "bench": [
+  {
+   "order": 1,
+   "pos": "GK",
+   "name": "Raya",
+   "id": 1,
+   "team": "ARS",
+   "opp": "BOU(H)",
+   "xp": 3.25
+  },
+  {
+   "order": 2,
+   "pos": "MID",
+   "name": "Tavernier",
+   "id": 68,
+   "team": "BOU",
+   "opp": "ARS(A)",
+   "xp": 3.11
+  },
+  {
+   "order": 3,
+   "pos": "FWD",
+   "name": "Emersonn",
+   "id": 316,
+   "team": "IPS",
+   "opp": "NEW(H)",
+   "xp": 3.05
+  },
+  {
+   "order": 4,
+   "pos": "DEF",
+   "name": "Konsa",
+   "id": 31,
+   "team": "ARS",
+   "opp": "BOU(H)",
+   "xp": 2.6
+  }
+ ],
+ "totals": {
+  "xi_raw": 46.47,
+  "captain_bonus": 6.39,
+  "xi_forecast_captain_doubled": 52.9,
+  "advisor_printed_forecast": 52.9,
+  "gw_average_prior_weeks": [
+   47,
+   55,
+   35,
+   46,
+   43,
+   48
+  ]
+ },
+ "counterfactuals_for_scoring": {
+  "no_transfer": {
+   "keep": "Doku",
+   "keep_id": 400,
+   "xp": 3.09,
+   "note": "Hold: Doku would sit on the bench behind Tavernier (3.11); the XI loses Gomez's 4.18 for Tavernier's 3.11."
+  },
+  "previous_plan": {
+   "name": "Tavernier",
+   "id": 68,
+   "note": "plan_gw14 sold Tavernier, not Doku, for Gomez this week."
+  },
+  "vice_alternative": {
+   "name": "Evanilson",
+   "id": 79,
+   "xp": 3.54,
+   "note": "Vice last week; now eighth in the XI by xP."
+  }
+ }
+}
