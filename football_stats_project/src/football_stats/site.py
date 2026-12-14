@@ -1,11 +1,13 @@
-"""Build the public stats site: an index page and the season forecast page.
+"""Build the public stats site: the index, the season forecast and the points-lines page.
 
 The forecast page is rendered from ``outputs/simulation.csv`` (``football_stats.simulation``),
 ``outputs/backtest_by_gameweek.csv`` (``--backtest``) and ``outputs/relegation_model.json``
-(``football_stats.relegation``). The other pages on the site are one-off snapshots that live only
+(``football_stats.relegation``). The points-lines page adds every team's season so far, the
+XGBoost chances in ``outputs/table_probabilities.csv`` (``football_stats.relegation``) and the
+upcoming fixtures from the FPL API. Other pages on the site are one-off snapshots that live only
 in the site repo; ``PAGES`` lists them so the index can link to them.
 
-Run from the project folder, after the simulation:
+Run from the project folder, after ``simulation --provisional`` and ``relegation --provisional``:
     PYTHONPATH=src python -m football_stats.site
 """
 
@@ -20,9 +22,18 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.special import logit
+from sklearn.linear_model import LogisticRegression
 
-from football_stats.relegation import RelegationModel
-from football_stats.standings import OUTPUTS
+from football_stats.provisional import (
+    BOOTSTRAP_URL,
+    FIXTURES_URL,
+    _get,
+    fetch_provisional_results,
+    match_names,
+)
+from football_stats.relegation import RelegationModel, training_data
+from football_stats.standings import OUTPUTS, load_results, standings
 
 SITE_NAME = "Second Ball"
 TAGLINE = "Premier League stats and forecasts, by George Priestley."
@@ -48,14 +59,14 @@ FORECAST = Page(
     "position in between, with how far the forecast can be trusted.",
     "",
 )
+POINTS_LINES = Page(
+    "points_lines.html",
+    "Points of no return",
+    "How many points a team needs after each game to stay up, make the top four or win the "
+    "title, from 31 seasons of tables. Pick any team and line.",
+    "",
+)
 PAGES = [
-    Page(
-        "points_lines.html",
-        "Points of no return",
-        "How many points a team needs after each game to stay up, make the top four or win the "
-        "title, from 31 seasons of tables. Pick any team and line.",
-        "Snapshot, 3 December 2026",
-    ),
     Page(
         "man_utd_relegation.html",
         "Why Man Utd were 19th but only 16% to go down",
@@ -65,6 +76,11 @@ PAGES = [
 ]
 
 TEMPLATES = Path(__file__).parent / "templates"
+
+LINE_LABELS = {"relegate": "relegated", "top4": "top4", "title": "champions"}
+LINE_LEVELS = [round(0.05 * i, 2) for i in range(1, 20)]  # 5% to 95%
+LINE_GAMES = np.arange(1, 2 * (TEAMS - 1))  # 1 to 37: after 38 the outcome is known
+FIXTURES_SHOWN = 11
 
 
 def long_date(day: date) -> str:
@@ -297,8 +313,12 @@ def forecast_page(
     )
 
 
-def index_page(forecast_when: str) -> str:
-    pages = [Page(FORECAST.file, FORECAST.title, FORECAST.blurb, forecast_when), *PAGES]
+def index_page(updated: str) -> str:
+    pages = [
+        Page(FORECAST.file, FORECAST.title, FORECAST.blurb, updated),
+        Page(POINTS_LINES.file, POINTS_LINES.title, POINTS_LINES.blurb, updated),
+        *PAGES,
+    ]
     cards = "\n".join(
         f'<li><a class="card" href="{p.file}"><b>{escape(p.title)}</b>'
         f"<span>{escape(p.blurb)}</span><small>{escape(p.when)}</small></a></li>"
@@ -307,11 +327,119 @@ def index_page(forecast_when: str) -> str:
     return fill("index.html", title=SITE_NAME, site=SITE_NAME, tagline=TAGLINE, cards=cards)
 
 
+def points_lines(history: pd.DataFrame) -> dict[str, dict[str, list[float]]]:
+    """For each outcome and chance level, the points total after each game that has meant that
+    chance of the outcome. One logistic fit of the outcome on points per game number, with the
+    lines smoothed across the season by a cubic. ``history`` is ``training_data`` rows."""
+    out = {}
+    for key, label in LINE_LABELS.items():
+        fits = []
+        for game in LINE_GAMES:
+            rows = history[history["gameweek"] == game]
+            model = LogisticRegression(C=1e6, max_iter=1000).fit(rows[["points"]], rows[label])
+            fits.append((model.intercept_[0], model.coef_[0][0]))
+        intercept, slope = np.array(fits).T
+        out[key] = {}
+        for level in LINE_LEVELS:
+            raw = (logit(level) - intercept) / slope
+            smooth = np.polyval(np.polyfit(LINE_GAMES, raw, 3), LINE_GAMES)
+            out[key][f"{level:.2f}"] = np.round(smooth, 2).tolist()
+    return out
+
+
+def team_paths(current: pd.DataFrame) -> dict[str, list[list[int]]]:
+    """Each team's points after every match this season, as [matches played, points]."""
+    return {
+        str(team): rows.sort_values("gameweek")[["gameweek", "points"]]
+        .astype(int)
+        .to_numpy()
+        .tolist()
+        for team, rows in current.groupby("team")
+    }
+
+
+def team_models(sim: pd.DataFrame, xgb: pd.DataFrame) -> dict[str, dict]:
+    """Each team's league position and its title, top-four and relegation chances from the
+    simulation and from the XGBoost table model."""
+    probs = positions(sim)
+    xgb = xgb.set_index("team")
+    out = {}
+    for i, t in enumerate(sim.itertuples()):
+        x = xgb.loc[t.team]
+        out[str(t.team)] = {
+            "sim": {
+                "title": round(float(probs[i, 0]), 4),
+                "top4": round(float(probs[i, :4].sum()), 4),
+                "relegate": round(float(probs[i, TEAMS - 3 :].sum()), 4),
+            },
+            "xgb": {
+                "title": round(float(x["title_probability"]), 4),
+                "top4": round(float(x["top4_probability"]), 4),
+                "relegate": round(float(x["relegation_probability"]), 4),
+            },
+            "pos": int(t.position),
+        }
+    return out
+
+
+def upcoming_fixtures(fixtures, teams: dict[int, str], known) -> dict[str, list[list[str]]]:
+    """Each team's next ``FIXTURES_SHOWN`` matches in kickoff order, as [date, opponent (H/A)].
+    A match in play counts as upcoming, because it is not in the table yet."""
+    names = match_names(teams.values(), known)
+    out: dict[str, list[list[str]]] = {name: [] for name in names.values()}
+    todo = [
+        f
+        for f in fixtures
+        if f["kickoff_time"] and not (f["finished"] or f["finished_provisional"])
+    ]
+    for f in sorted(todo, key=lambda f: f["kickoff_time"]):
+        when = pd.Timestamp(f["kickoff_time"]).tz_convert("Europe/London")
+        day = f"{when:%a} {when.day} {when:%b}"
+        home, away = names[teams[f["team_h"]]], names[teams[f["team_a"]]]
+        out[home].append([day, f"{away} (H)"])
+        out[away].append([day, f"{home} (A)"])
+    return {team: rows[:FIXTURES_SHOWN] for team, rows in out.items()}
+
+
+def points_lines_page(
+    history: pd.DataFrame,
+    current: pd.DataFrame,
+    sim: pd.DataFrame,
+    xgb: pd.DataFrame,
+    fixtures: dict[str, list[list[str]]],
+    as_of: date,
+) -> str:
+    paths = team_paths(current)
+    played = {team: path[-1][0] for team, path in paths.items()}
+    for name, table, column in [("simulation", sim, "gameweek"), ("XGBoost", xgb, "played")]:
+        stale = {t: n for t, n in zip(table["team"], table[column], strict=True) if played[t] != n}
+        if stale:
+            raise ValueError(
+                f"the {name} table is not from the same results as the season so far "
+                f"(matches played {stale} against {[played[t] for t in stale]}); rerun it "
+                "with --provisional"
+            )
+    data = {
+        "updated": long_date(as_of),
+        "lines": points_lines(history),
+        "paths": paths,
+        "models": team_models(sim.sort_values("position"), xgb),
+        "fixtures": fixtures,
+    }
+    return fill(
+        POINTS_LINES.file,
+        title=f"{POINTS_LINES.title} · {SITE_NAME}",
+        site=SITE_NAME,
+        data=json.dumps(data, separators=(",", ":")),
+    )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--simulation", type=Path, default=OUTPUTS / "simulation.csv")
     ap.add_argument("--backtest", type=Path, default=OUTPUTS / "backtest_by_gameweek.csv")
     ap.add_argument("--model", type=Path, default=OUTPUTS / "relegation_model.json")
+    ap.add_argument("--xgboost", type=Path, default=OUTPUTS / "table_probabilities.csv")
     ap.add_argument(
         "--date", type=date.fromisoformat, help="date of the table (default: the simulation file's)"
     )
@@ -323,10 +451,28 @@ def main() -> None:
     model = RelegationModel(**json.loads(args.model.read_text()))
     as_of = args.date or date.fromtimestamp(args.simulation.stat().st_mtime)
 
+    results = load_results()
+    season = results["season"].max()
+    results = pd.concat(
+        [results, fetch_provisional_results(results[results["season"] == season])],
+        ignore_index=True,
+    )
+    table = standings(results)
+    current = table[table["season"] == season]
+    teams = {team["id"]: team["name"] for team in _get(BOOTSTRAP_URL)["teams"]}
+    fixtures = upcoming_fixtures(_get(FIXTURES_URL), teams, set(current["team"]))
+
+    pages = {
+        FORECAST.file: forecast_page(sim, errors, model, as_of),
+        POINTS_LINES.file: points_lines_page(
+            training_data(table), current, sim, pd.read_csv(args.xgboost), fixtures, as_of
+        ),
+        "index.html": index_page(f"Updated {long_date(as_of)}"),
+    }
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / FORECAST.file).write_text(forecast_page(sim, errors, model, as_of))
-    (args.out / "index.html").write_text(index_page(f"Updated {long_date(as_of)}"))
-    print(f"-> {args.out / FORECAST.file}\n-> {args.out / 'index.html'}")
+    for name, page in pages.items():
+        (args.out / name).write_text(page)
+        print(f"-> {args.out / name}")
 
 
 if __name__ == "__main__":
