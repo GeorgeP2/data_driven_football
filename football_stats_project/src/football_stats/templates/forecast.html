@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root {
+  --bg: #f7f8fa; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #4c5058; --muted: #898781;
+  --line: #e1e0d9; --bar: #2a78d6; --on-bar: #ffffff; --track: #eef0f3; --rule: #0b0b0b;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --line: #2c2c2a; --bar: #3987e5; --on-bar: #ffffff; --track: #232426; --rule: #f0efec;
+  color-scheme: dark;
+} }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body);
+  padding: 32px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+}
+main { margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; line-height: 1.3; }
+p { margin: 0; max-width: 68ch; color: var(--ink-2); }
+p strong, li strong { color: var(--ink); font-weight: 600; }
+a { color: var(--bar); }
+a:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+.home { font: 600 0.85rem var(--display); letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--muted); text-decoration: none; }
+.home:hover { color: var(--ink); }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lede { font-size: 1.08rem; color: var(--ink); }
+.note { font-size: 0.85rem; color: var(--muted); }
+footer { font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+
+main { max-width: 1040px; }
+ul { margin: 0; padding-left: 1.2em; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; max-width: 68ch; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: right; white-space: nowrap; }
+thead th { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); vertical-align: bottom; }
+tbody tr + tr td, tbody tr + tr th { border-top: 1px solid var(--line); }
+td.team, th.team, tbody th { text-align: left; font-weight: 500; color: var(--ink); }
+.forecast tbody tr:hover td { background: var(--track); }
+.forecast tr.cut td { border-top: 2px solid var(--rule); }
+.prob { min-width: 128px; }
+.pb { display: grid; grid-template-columns: minmax(48px, 1fr) 3.2em; gap: 8px; align-items: center; }
+.pt { height: 10px; background: var(--track); border-radius: 0 3px 3px 0; }
+.pf { height: 100%; background: var(--bar); border-radius: 0 3px 3px 0; }
+.pb span { text-align: right; font-weight: 500; }
+.grid td.c { background: color-mix(in oklab, var(--bar) var(--m), var(--surface)); color: var(--ink); text-align: center; padding: 6px 0; min-width: 30px; font-size: 0.78rem; border-left: 2px solid var(--surface); }
+.grid td.c.hi { color: var(--on-bar); }
+.grid tbody tr + tr td, .grid tbody tr + tr th { border-top: 2px solid var(--surface); }
+.grid thead th { text-align: center; padding: 6px 0; }
+.grid thead th:first-child, .grid tbody th { text-align: left; padding: 6px 12px; position: sticky; left: 0; background: var(--surface); }
+.grid td.z4, .grid td.z17 { border-right: 2px solid var(--rule); }
+.grid td.c:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+.scale i { display: block; width: 140px; height: 10px; border-radius: 2px; background: linear-gradient(to right, var(--surface), var(--bar)); border: 1px solid var(--line); }
+.lookup { max-width: 560px; }
+.linechart { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 12px 8px; }
+.linechart h3 { margin: 0 0 6px; font: 600 0.9rem var(--body); color: var(--ink); }
+.linechart svg { display: block; width: 100%; height: auto; }
+.linechart .g { stroke: var(--line); stroke-width: 1; fill: none; }
+.linechart .t { fill: var(--muted); font: 12px var(--body); }
+.linechart .a { fill: var(--bar); opacity: 0.1; stroke: none; }
+.linechart .l { fill: none; stroke: var(--bar); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.linechart .r { stroke: var(--muted); stroke-width: 1; fill: none; }
+.linechart .d { fill: var(--bar); stroke: var(--surface); stroke-width: 2; }
+#errtip { position: absolute; top: 44px; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#errtip b { color: var(--ink); font-weight: 600; }
+.narrow { max-width: 760px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+.two > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.best { font-weight: 600; color: var(--ink); }
+</style>
+<body>
+<main>
+<a class="home" href="./">&larr; __SITE__</a>
+<section>
+  <span class="eyebrow">Premier League __SEASON__ · table as it stands on __DATE__</span>
+  <h1>__HEADING__</h1>
+  <p class="lede">__LEDE__</p>
+  <p>Each team has a strength rating built from every result since 1993-94. The remaining fixtures were played out 10,000 times from today's table, and the percentages count how often each finish happened.</p>
+</section>
+<section>
+  <h2>The forecast</h2>
+  __FORECAST_TABLE__
+  <p class="note">Rating: 1500 is an average Premier League side. Expected points and expected finish are averages over the simulated seasons.__UNEQUAL__</p>
+</section>
+<section>
+  <h2>Every finishing position</h2>
+  <p>Chance, in percent, of each team ending the season in each place. Blank cells are below 0.5%. The heavy lines mark the top four and the relegation places.</p>
+  __POSITION_GRID__
+  <div class="scale"><span>0%</span><i></i><span>100%</span><span>· darker means more likely · hover a cell for the exact figure</span></div>
+</section>
+<section>
+  <h2>How the forecast was tested</h2>
+  <div class="two">
+    <div>
+      <p><strong>Simulation against the earlier model.</strong> Both were scored on the same 590 mid-season tables from 2010-11 to 2025-26. The score is log loss: lower is better.</p>
+      <div class="scroll"><table>
+        <thead><tr><th class="team">Outcome</th><th>XGBoost</th><th>Simulation</th></tr></thead>
+        <tbody>
+          <tr><td class="team">Title</td><td>0.072</td><td class="best">0.068</td></tr>
+          <tr><td class="team">Top four</td><td>0.176</td><td class="best">0.145</td></tr>
+          <tr><td class="team">Relegation</td><td>0.196</td><td class="best">0.185</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">The simulation's settings were fitted only on seasons before 2010-11. XGBoost was fitted on every season except the one being predicted.</p>
+    </div>
+    <div>
+      <p><strong>How the relegation model improved.</strong> Each step was scored by leaving one season out at a time, over 31 seasons from 1995-96.</p>
+      <div class="scroll"><table>
+        <thead><tr><th class="team">Model</th><th>Log loss</th></tr></thead>
+        <tbody>
+          <tr><td class="team">Every team at 15%</td><td>0.423</td></tr>
+          <tr><td class="team">Logistic: points and matches played</td><td>0.228</td></tr>
+          <tr><td class="team">XGBoost: adds position, goal difference, gap to 17th</td><td>0.216</td></tr>
+          <tr><td class="team">XGBoost: adds last season's finish, rescaled</td><td class="best">0.199</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">These four are not directly comparable with the table on the left, which uses different seasons and tables.</p>
+    </div>
+  </div>
+  <ul>
+    <li><strong>Well calibrated.</strong> In the backtest, teams given a 40–60% title chance won it 50% of the time, and teams given 40–60% for relegation went down 54% of the time.</li>
+    <li><strong>Biggest gain is the top four.</strong> Early in the season the simulation is clearly ahead there, slightly ahead for relegation, and level for the title.</li>
+  </ul>
+</section>
+<section>
+  <h2>How early can you trust it?</h2>
+  <p>There is no single gameweek where the forecast becomes reliable. Its error falls steadily all season, and different questions settle at different times.</p>
+  __ERROR_CHART__
+  __ERROR_TABLE__
+<ul>
+  <li><strong>Top four settles early.</strong> Three of the four are right from about gameweek 9, because last season's strength carries over. The fourth place stays open until the last few weeks.</li>
+  <li><strong>The title favourite is a fair bet from about gameweek 15.</strong> It wins about a third of the time in the first month and roughly 75–85% of the time from gameweek 15 on.</li>
+  <li><strong>Relegation is the hardest call.</strong> About two of the three are right from gameweek 15, and the third is usually undecided into May.</li>
+  <li><strong>Halfway is the fairest single answer.</strong> By gameweek 19 or 20 the favourite, most of the top four and each team's points to within about five can be trusted.</li>
+</ul>
+<p class="note">The simulation was tested on 590 mid-season tables from 2010-11 to 2025-26, with its settings fitted on earlier seasons. Each gameweek averages 12 to 19 tables, so the title column moves by about six percentage points per season and is not smooth. A gameweek here is every ten matches played across the league.</p>
+</section>
+<section>
+  <h2>Points and relegation: the simple rule of thumb</h2>
+  <p>The first model built, using nothing but points and matches played. It reads as the percentage of teams relegated from that position, fitted on 31 seasons. For example, 8 points after 10 matches meant relegation about __EIGHT__ of the time.</p>
+  __LOOKUP__
+  <p class="note">This model is too soft at the very end of a season: it under-rates how often a low total after 38 matches meant going down.</p>
+</section>
+<section>
+  <h2>What the forecast cannot see</h2>
+  <ul>
+    <li><strong>The real fixture order.</strong> It knows which matches remain but not when, so a hard or easy run-in is invisible.</li>
+    <li><strong>Anything off the pitch.</strong> Ratings come only from results. Transfers, injuries and managers do not register until results change.</li>
+    <li><strong>Future points deductions.</strong> Past ones are in the data; none are assumed for this season.</li>
+    <li><strong>Top four is not exactly Champions League qualification.</strong> A fifth place and places for European trophy winners are not modelled.</li>
+  </ul>
+</section>
+<footer>Results from football-data.co.uk; the latest results from the Fantasy Premier League API before football-data.co.uk publishes them. A snapshot from one run on __DATE__: the numbers do not update on their own.</footer>
+<script>
+(function () {
+  var data = __ERROR_DATA__;
+  var svg = document.getElementById("errsvg"), tip = document.getElementById("errtip");
+  var rule = document.getElementById("errrule"), dot = document.getElementById("errdot");
+  function show(evt) {
+    var box = svg.getBoundingClientRect(), px = (evt.clientX - box.left) / box.width * 720, best = data[0];
+    data.forEach(function (d) { if (Math.abs(d[6] - px) < Math.abs(best[6] - px)) best = d; });
+    rule.setAttribute("x1", best[6]); rule.setAttribute("x2", best[6]);
+    dot.setAttribute("cx", best[6]); dot.setAttribute("cy", best[7]);
+    tip.innerHTML = "<b>After gameweek " + best[0] + "</b><br>Points error <b>" + best[1].toFixed(1) +
+      "</b><br>Position error <b>" + best[2].toFixed(1) + "</b><br>Title favourite wins <b>" + best[3] +
+      "%</b><br>Top-four picks right <b>" + best[4].toFixed(1) + "</b> of 4<br>Relegation picks right <b>" +
+      best[5].toFixed(1) + "</b> of 3";
+    tip.hidden = false;
+    var left = svg.offsetLeft + best[6] / 720 * box.width, wide = tip.offsetWidth;
+    tip.style.left = (left + 14 + wide > svg.offsetLeft + box.width ? left - wide - 14 : left + 14) + "px";
+  }
+  function hide() {
+    tip.hidden = true;
+    rule.setAttribute("x1", -10); rule.setAttribute("x2", -10);
+    dot.setAttribute("cx", -10); dot.setAttribute("cy", -10);
+  }
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointerleave", hide);
+})();
+</script>
+</main>
+</body>
+</html>
