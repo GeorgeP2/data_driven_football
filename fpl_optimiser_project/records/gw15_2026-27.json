@@ -80,7 +80,8 @@
    "id": 124,
    "team": "BHA",
    "opp": "EVE(H)",
-   "xp": 5.04
+   "xp": 5.04,
+   "vice": true
   },
   {
    "pos": "MID",
@@ -112,7 +113,8 @@
    "id": 411,
    "team": "MCI",
    "opp": "CHE(H)",
-   "xp": 6.39
+   "xp": 6.39,
+   "captain": true
   },
   {
    "pos": "FWD",
