@@ -558,8 +558,11 @@ forecast: Kinsky 2, Rudoni 2, Ajayi 1 and Emersonn 0 (did not play). All 15 in h
 Gomez as captain: 100.
 
 No `records/gw16` was written: the advisor run on 18 December saved `plan_gw16` and the pool log
-only, so the GW16 chip advice is not on file. `records/gw15` expected one chip a week from GW16
-through GW19, once chip urgency dropped to zero.
+only, so the GW16 chip advice is not on file. The bench boost was the advisor's call (confirmed after
+the week), so GW16 followed the advice in full. `records/gw15` expected one chip a
+week from GW16 through GW19, once chip urgency dropped to zero. On the numbers the call was right
+before the deadline: 11.0 xP from the bench against 6.6 extra from tripling Haaland. In hindsight
+the triple captain would have scored 105, 8 more.
 
 **Plan churn.** From `plan_gw15` to `plan_gw16`: the GW16 sale changed from Ajayi to Konsa, which
 also drops GW18's Konsa → Murillo. Emersonn → Barry moved from GW17 to GW18. Rudoni → Madueke in
