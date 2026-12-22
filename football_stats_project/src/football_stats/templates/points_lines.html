@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a newspaper sports-desk graphic, calm and exact
+   IDEA the "points of no return" chart from a football data column, for any team and any outcome
+   PICTURE points vs games, a shaded zone on the chosen side of an adjustable line, the chosen team's path on top
+   COLOUR white ground, near-black ink; zone colour follows the outcome: red relegation, blue top four, gold title
+   TYPE Barlow Condensed for title and figures, Inter for text
+   LAYOUT controls and key figures across the top, chart full width, then fixture table beside the model note */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#141414,#ededed);--mute:light-dark(#5f6368,#a2a7ad);--rule:light-dark(#e4e4e4,#2a2d31);--ref:light-dark(#9aa0a6,#6b7076);--panel:light-dark(#f6f6f6,#1a1d20);--relegate:light-dark(#d1202f,#ff5a67);--top4:light-dark(#1b64be,#4d9df0);--title:light-dark(#b07800,#f2b233);--acc:var(--relegate)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+body[data-o=top4]{--acc:var(--top4)}
+body[data-o=title]{--acc:var(--title)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,50px)/1.05 "Barlow Condensed",Inter,sans-serif;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance;max-width:24ch}
+.lede{color:var(--mute);max-width:70ch;margin:0}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin:20px 0 4px}
+.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grp>label{font-weight:600;font-size:15px}
+.grp.nw{flex-wrap:nowrap}
+select{font:16px Inter,sans-serif;min-height:44px;padding:0 36px 0 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 19px,calc(100% - 13px) 19px;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
+select:focus-visible,.seg button:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{font:600 15px Inter,sans-serif;min-height:38px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button:hover:not([aria-pressed=true]){background:var(--panel)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:min(260px,52vw);height:44px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--rule);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--rule);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--acc);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--acc);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid var(--bg)}
+output{font:700 26px/1 "Barlow Condensed",Inter,sans-serif;color:var(--acc);min-width:3.2ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px 28px;margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--rule)}
+.fig-n{font:700 clamp(30px,4vw,40px)/1 "Barlow Condensed",Inter,sans-serif;white-space:nowrap}
+.fig-n.acc{color:var(--acc)}
+.fig-l{font-size:14px;color:var(--mute);margin-top:4px}
+.chart{position:relative;height:clamp(340px,50vw,520px)}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text.lab{fill:var(--ink);font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:8px 10px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .12s}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
+.key b{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ref);vertical-align:middle;margin-right:6px}
+h2{font:700 28px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0 0 6px}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.next td{font-weight:600}
+.note{color:var(--mute);font-size:14px}
+.models{background:var(--panel);border-radius:8px;padding:18px 20px;align-self:start}
+.models p{margin:0 0 10px}
+.models p:last-child{margin:0}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.ctl{gap:10px}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+</style>
+</head>
+<body data-o="relegate">
+<main>
+<a href="./" style="font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-decoration:none">&larr; __SITE__</a>
+<section class="band">
+<h1 id="head">Points of no return</h1>
+<p class="lede" id="lede">For each stage of a Premier League season, the line marks the points total that has meant a given chance of an outcome. 31 seasons, 1995-96 to 2025-26.</p>
+<div class="ctl">
+<div class="grp"><label for="team">Team</label><select id="team"></select></div>
+<div class="grp"><span class="seg" id="outs" role="group" aria-label="Outcome"><button type="button" data-o="title">Win league</button><button type="button" data-o="top4">Top 4</button><button type="button" data-o="relegate">Relegate</button></span></div>
+<div class="grp nw"><label for="lvl">Chance</label><input id="lvl" type="range" min="5" max="95" step="5" value="60"><output id="lvlOut" for="lvl">60%</output></div>
+</div>
+<div class="figs">
+<div><div class="fig-n" id="fPts">–</div><div class="fig-l" id="fPtsL">Points</div></div>
+<div><div class="fig-n acc" id="fHist">–</div><div class="fig-l" id="fHistL">On points history alone</div></div>
+<div><div class="fig-n" id="fSim">–</div><div class="fig-l">Our season simulation (team strength and fixtures)</div></div>
+<div><div class="fig-n" id="fXgb">–</div><div class="fig-l">Our XGBoost table model</div></div>
+</div>
+<div class="chart" id="chart"><svg id="svg" role="img" aria-label="Points against games played with a probability line and the chosen team's season"></svg><div class="tip" id="tip"></div></div>
+<div class="key"><span><i style="border-color:var(--acc)"></i><span id="keyZone">Selected line, zone shaded</span></span><span><i style="border-color:var(--ref);border-top-style:dashed"></i>25%, 50% and 75% lines</span><span><i style="border-color:var(--ink)"></i><span id="keyTeam">Team</span> 2026-27</span><span><b></b>Other teams now</span></div>
+</section>
+<section class="band">
+<div class="two">
+<div>
+<h2 id="tblHead">What they need</h2>
+<p class="note" id="tblNote"></p>
+<div class="scroll"><table>
+<thead><tr><th class="n">Game</th><th>Date</th><th>Opponent</th><th class="n">Line</th><th class="n">Pts needed</th><th class="n">From now</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table></div>
+</div>
+<div class="models">
+<h2>Why history and our models can disagree</h2>
+<p>The lines use points alone, so every team on the same points after the same number of games gets the same chance, whoever they are.</p>
+<p>Our season simulation also rates each team's strength from recent results (Elo) and plays out the real remaining fixtures 10,000 times. The XGBoost model adds league position, goal difference, the gap to the line and last season's finish.</p>
+<p>A strong side having a poor run, or a promoted side on a hot streak, is where they part company most. In our 2010-11 to 2025-26 backtest the simulation was the more accurate of the two on all three outcomes.</p>
+<p class="note" id="method"></p>
+</div>
+</div>
+</section>
+</main>
+<script>
+{
+const D = __DATA__;
+const O = { relegate: { name: "relegation", verb: "go down", above: false }, top4: { name: "top-four", verb: "finish in the top four", above: true }, title: { name: "title", verb: "win the league", above: true } };
+const LV = Object.keys(D.lines.relegate).map(Number).sort((a, b) => a - b);
+const st = { team: "Man Utd", o: "relegate", p: 0.6 };
+const $ = id => document.getElementById(id);
+const svg = $("svg"), box = $("chart"), tip = $("tip"), sel = $("team"), lvl = $("lvl");
+const pct = v => v < 0.005 ? "<1%" : v > 0.995 ? ">99%" : Math.round(v * 100) + "%";
+const line = (o, p) => D.lines[o][p.toFixed(2)];
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const teams = Object.keys(D.paths).sort((a, b) => D.models[a].pos - D.models[b].pos);
+sel.innerHTML = teams.map(t => `<option value="${esc(t)}">${D.models[t].pos}. ${esc(t)}</option>`).join("");
+sel.value = st.team;
+$("method").textContent = `Lines: one logistic fit of each outcome on points for every game number, smoothed across the season with a cubic, from 5% to 95% in steps of 5. Results to ${D.updated}.`;
+
+// historical chance for a points total at a game number, read between the lines
+function chanceAt(o, g, pts) {
+  const v = LV.map(q => line(o, q)[g - 1]);
+  const inc = v[v.length - 1] > v[0];
+  const lo = inc ? v[0] : v[v.length - 1], hi = inc ? v[v.length - 1] : v[0];
+  if (pts <= lo) return inc ? "<5%" : ">95%";
+  if (pts >= hi) return inc ? ">95%" : "<5%";
+  for (let i = 0; i < v.length - 1; i++) {
+    const a = v[i], b = v[i + 1];
+    if ((pts - a) * (pts - b) <= 0) return Math.round((LV[i] + (pts - a) / (b - a) * 0.05) * 100) + "%";
+  }
+  return "–";
+}
+
+function render() {
+  document.body.dataset.o = st.o;
+  for (const b of $("outs").children) b.setAttribute("aria-pressed", String(b.dataset.o === st.o));
+  lvl.value = Math.round(st.p * 100);
+  $("lvlOut").textContent = Math.round(st.p * 100) + "%";
+  const o = O[st.o], P = D.paths[st.team], now = P[P.length - 1], L = line(st.o, st.p), pc = Math.round(st.p * 100) + "%";
+  const v = L[now[0] - 1], inside = o.above ? now[1] >= v : now[1] < v;
+  $("head").textContent = `${st.team} are ${inside ? "inside" : "outside"} the ${pc} ${o.name} zone`;
+  $("lede").textContent = `${o.above ? "Above" : "Below"} the line, teams on that many points after that many games went on to ${o.verb} at least ${pc} of the time. The line is ${v.toFixed(1)} points after ${now[0]} games; ${st.team} have ${now[1]}. 31 seasons, 1995-96 to 2025-26.`;
+  $("fPts").textContent = now[1] + " pts";
+  $("fPtsL").textContent = `${st.team} after ${now[0]} games, ${D.models[st.team].pos}${["th", "st", "nd", "rd"][(D.models[st.team].pos % 100 - 20) % 10] || ["th", "st", "nd", "rd"][D.models[st.team].pos % 100] || "th"}`;
+  $("fHist").textContent = chanceAt(st.o, now[0], now[1]);
+  $("fHistL").textContent = `Chance to ${o.verb}, on points history alone`;
+  $("fSim").textContent = pct(D.models[st.team].sim[st.o]);
+  $("fXgb").textContent = pct(D.models[st.team].xgb[st.o]);
+  $("keyZone").textContent = `${pc} line, ${o.above ? "zone above" : "zone below"} shaded`;
+  $("keyTeam").textContent = st.team;
+  table(L, now, o, pc);
+  draw();
+}
+
+function table(L, now, o, pc) {
+  const F = D.fixtures[st.team];
+  $("tblHead").textContent = o.above ? `What ${st.team} need to reach the ${pc} line` : `What ${st.team} need to stay above the ${pc} line`;
+  $("tblNote").textContent = o.above
+    ? `On or above the line, teams went on to ${o.verb} at least ${pc} of the time.`
+    : `Below the line, teams went down at least ${pc} of the time. Staying on or above it keeps the chance under ${pc}.`;
+  $("tbody").innerHTML = F.map(([d, opp], i) => {
+    const g = now[0] + i + 1;
+    if (g > 37) return "";
+    const need = Math.max(0, Math.ceil(L[g - 1] - 1e-9)), more = need - now[1], max = 3 * (i + 1);
+    const txt = more <= 0 ? "already there" : more > max ? "out of reach" : `${more} pts in ${i + 1}`;
+    return `<tr class="${i ? "" : "next"}"><td class="n">${g}</td><td style="white-space:nowrap">${esc(d)}</td><td>${esc(opp)}</td><td class="n">${L[g - 1].toFixed(1)}</td><td class="n">${need}</td><td class="n">${txt}</td></tr>`;
+  }).join("");
+}
+
+function draw() {
+  const W = svg.clientWidth, H = svg.clientHeight, narrow = W < 520;
+  if (!W || !H) return;
+  const o = O[st.o], L = line(st.o, st.p), P = D.paths[st.team], now = P[P.length - 1];
+  const yMax = st.o === "relegate" ? 45 : 95;
+  const m = { l: 40, r: narrow ? 36 : 48, t: 14, b: 38 };
+  const x = g => m.l + (g - 1) / 37 * (W - m.l - m.r), y = v => H - m.b - Math.min(v, yMax) / yMax * (H - m.t - m.b);
+  const ok = (g, v) => v >= 0 && v <= 3 * g && v <= yMax;
+  const seg = R => { const pts = R.map((v, i) => [i + 1, v]).filter(([g, v]) => ok(g, v)); return pts; };
+  const d = pts => pts.map(([g, v], i) => (i ? "L" : "M") + x(g).toFixed(1) + " " + y(v).toFixed(1)).join("");
+  let s = "";
+  for (let v = 0; v <= yMax; v += yMax > 50 ? 20 : 10) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const g of narrow ? [1, 10, 19, 28, 38] : [1, 5, 10, 15, 19, 25, 30, 35, 38]) s += `<text x="${x(g)}" y="${H - m.b + 20}" text-anchor="middle">${g}</text>`;
+  s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">Games played</text><text x="${m.l}" y="${m.t + 4}" dx="4">Points</text>`;
+  // the most points possible after each game, so the zone never covers the impossible
+  const gTop = Math.min(37, yMax / 3);
+  s += `<path d="M${x(1)} ${y(3)}L${x(gTop)} ${y(3 * gTop)}" stroke="var(--rule)" stroke-dasharray="2 4" fill="none"/>`;
+  const S = seg(L);
+  if (S.length) {
+    const first = S[0], last = S[S.length - 1];
+    const zone = o.above
+      ? d(S) + `L${x(last[0])} ${y(Math.min(3 * last[0], yMax))}` + S.slice().reverse().map(([g]) => `L${x(g)} ${y(Math.min(3 * g, yMax))}`).join("") + "Z"
+      : d(S) + `L${x(last[0])} ${y(0)}L${x(first[0])} ${y(0)}Z`;
+    s += `<path d="${zone}" fill="var(--acc)" fill-opacity=".13"/>`;
+  }
+  const labs = [];
+  for (const q of [0.25, 0.5, 0.75]) if (Math.abs(q - st.p) > 0.01) {
+    const R = seg(line(st.o, q));
+    if (R.length) { const e = R[R.length - 1]; s += `<path d="${d(R)}" fill="none" stroke="var(--ref)" stroke-width="1.25" stroke-dasharray="4 4"/>`; labs.push({ x: x(e[0]) + 6, y: y(e[1]) + 4, t: q * 100 + "%", sel: false }); }
+  }
+  if (S.length) { const e = S[S.length - 1]; s += `<path d="${d(S)}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`; labs.push({ x: x(e[0]) + 6, y: y(e[1]) + 4, t: Math.round(st.p * 100) + "%", sel: true }); }
+  // keep end labels at least 15px apart, the selected one fixed where possible
+  labs.sort((a, b) => a.y - b.y);
+  for (let k = 0; k < 4; k++) for (let i = 1; i < labs.length; i++) {
+    const a = labs[i - 1], b = labs[i], gap = 15 - (b.y - a.y);
+    if (gap > 0) { if (a.sel) b.y += gap; else if (b.sel) a.y -= gap; else { a.y -= gap / 2; b.y += gap / 2; } }
+  }
+  s += labs.map(l => `<text x="${l.x}" y="${l.y}"${l.sel ? ' class="lab" style="fill:var(--acc)"' : ""}>${l.t}</text>`).join("");
+  // other teams now
+  for (const t of teams) if (t !== st.team) { const q = D.paths[t]; const n = q[q.length - 1]; s += `<circle cx="${x(n[0])}" cy="${y(n[1])}" r="3.5" fill="var(--ref)" opacity=".7"><title>${esc(t)}: ${n[1]} pts</title></circle>`; }
+  s += `<path d="${d(P)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += P.slice(0, -1).map(([g, v]) => `<circle cx="${x(g)}" cy="${y(v)}" r="3" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.5"/>`).join("");
+  s += `<circle cx="${x(now[0])}" cy="${y(now[1])}" r="6" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
+  const below = y(now[1]) < m.t + 40;
+  s += `<text class="lab" x="${x(now[0]) + 10}" y="${y(now[1]) + (below ? 22 : -12)}">${esc(st.team)}, ${now[1]} pts</text>`;
+  s += `<line id="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--mute)" opacity="0"/><circle id="dot" r="5" fill="var(--acc)" stroke="var(--bg)" stroke-width="2" opacity="0"/>`;
+  s += `<rect id="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  const hit = svg.querySelector("#hit"), cross = svg.querySelector("#cross"), dot = svg.querySelector("#dot");
+  const move = e => {
+    const r = svg.getBoundingClientRect();
+    const g = Math.max(1, Math.min(37, Math.round(1 + (e.clientX - r.left - m.l) / (W - m.l - m.r) * 36)));
+    const v = L[g - 1], u = P.find(q => q[0] === g), shown = ok(g, v);
+    cross.setAttribute("x1", x(g)); cross.setAttribute("x2", x(g)); cross.setAttribute("opacity", 1);
+    dot.setAttribute("cx", x(g)); dot.setAttribute("cy", y(Math.max(0, v))); dot.setAttribute("opacity", shown ? 1 : 0);
+    tip.innerHTML = `<b>After ${g} games</b><br>${Math.round(st.p * 100)}% line: ${shown ? v.toFixed(1) + " pts" : "not reachable"}` + (u ? `<br>${esc(st.team)}: ${u[1]} pts` : "");
+    tip.style.opacity = 1;
+    const tw = tip.offsetWidth;
+    tip.style.left = (x(g) + 12 + tw > W ? x(g) - 12 - tw : x(g) + 12) + "px";
+    tip.style.top = Math.max(0, Math.min(H - 80, y(Math.max(0, Math.min(v, yMax))) - 60)) + "px";
+  };
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { tip.style.opacity = 0; cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+}
+
+sel.addEventListener("change", () => { st.team = sel.value; render(); });
+lvl.addEventListener("input", () => { st.p = Math.round(+lvl.value / 5) * 0.05; render(); });
+$("outs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { st.o = b.dataset.o; render(); } });
+const ro = new ResizeObserver(() => draw());
+ro.observe(box);
+render();
+}
+</script>
+</body>
+</html>

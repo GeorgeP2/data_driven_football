@@ -63,7 +63,10 @@ def provisional_results(fixtures, teams: dict[int, str], results: pd.DataFrame) 
                 "ag": int(fixture["team_a_score"]),
             }
         )
-    return pd.DataFrame(rows, columns=["season", "date", "home", "away", "hg", "ag"])
+    columns = ["season", "date", "home", "away", "hg", "ag"]
+    # Match the results' types: an empty frame would otherwise be all object columns, and
+    # concatenating it turns the scores into objects.
+    return pd.DataFrame(rows, columns=columns).astype(results[columns].dtypes.to_dict())
 
 
 def fetch_provisional_results(results: pd.DataFrame) -> pd.DataFrame:

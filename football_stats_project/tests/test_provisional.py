@@ -58,3 +58,11 @@ def test_only_finished_matches_not_already_in_the_results():
             "ag": 2,
         }
     ]
+
+
+def test_no_new_results_keeps_the_column_types():
+    extra = provisional_results([fixture(1, 2, (1, 0), finished=True)], TEAMS, results())
+    assert extra.empty
+    combined = pd.concat([results(), extra], ignore_index=True)
+    assert combined.dtypes.equals(results().dtypes)
+    assert combined["hg"].cumsum().iloc[-1] == 1
