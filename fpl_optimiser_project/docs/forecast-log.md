@@ -569,6 +569,62 @@ also drops GW18's Konsa → Murillo. Emersonn → Barry moved from GW17 to GW18.
 GW19 became Rudoni → Ødegaard in GW17. Two moves are new: Tavernier → Wirtz (GW19) and
 Muharemović → Jacquet (GW20).
 
+## Ninth reading (GW17 2026-27, scored 2026-12-28)
+
+FPL has GW17 marked finished and checked. The figures come from a scratch script built like the
+earlier ones, again including the committed `records/pool_gw0{8,9}` logs. It reproduces the
+GW11–16 figures above, including the GW16 depth line.
+
+| | GW15 | GW16 | GW17 | GW8–17 pooled |
+|---|---|---|---|---|
+| overall actual/xP (depth 0) | 1.20 | 1.19 | **1.20** | 1.19 |
+| rank correlation, depth 0 | 0.7418 | 0.7929 | **0.7985** | 0.7709 |
+| vs FPL `ep_next` (depth 0) | 0.7418 vs 0.7193 | 0.7929 vs 0.7772 | 0.7985 vs 0.7728 — **model ahead** | 0.7709 vs 0.7466 |
+| DEF / GKP / FWD / MID actual/xP | 1.11 / 1.09 / 1.33 / 1.24 | 1.21 / 0.84 / 1.09 / 1.25 | **1.35** / **1.40** / 1.19 / 1.09 | 1.22 / 1.13 / 1.19 / 1.16 |
+
+The pooled position ratios are over all depths; the single-week ones are depth 0.
+
+- **The model now leads `ep_next` 11-1.** GW17's 0.7985 is the best single week so far, passing
+  GW16's 0.7929.
+- **The overall ratio was 1.20**, so that is ten weeks between 1.14 and 1.21. GW17 averaged 60.
+- **Players expected to start are still calibrated.** Depth 0, GW14–17: 1.08 at 2.5–3.5 xP and
+  0.94 at 3.5–4.5, against 0.96 and 0.83 for `ep_next`. GW17 alone was 1.16 and 0.88. The
+  0.5–1.5 and 1.5–2.5 bands are 1.55 and 1.28 over GW14–17, so the fringe under-forecast is
+  unchanged.
+- **DEF has been above 1.1 five weeks running** (1.38, 1.27, 1.11, 1.21, 1.35). Pooled it is
+  1.22, against 1.19 overall.
+- **GKP went from 0.84 to 1.40**, which fits the eighth reading's view that it is the noisiest
+  position. Kinsky's 10 from the bench was part of it.
+- **Depth, GW17 only:** 0.799 at +0, 0.741 at +1, 0.700 at +2, 0.673 at +3, 0.630 at +4. The
+  first week ahead costs 0.06 again. +4 fell 0.04 below +3; in GW16 the two were level.
+
+### The decisions
+
+**GW17.** Emersonn → Calvert-Lewin, free transfer: 2 points against 0. Emersonn was at 58%
+availability and did not play. `plan_gw16` had Rudoni → Ødegaard for GW17. The re-plan sold
+Emersonn instead, and Rudoni's sale moved to GW18. Ødegaard scored 6, and Rudoni did not play.
+
+The triple captain held back in GW16 was played on Haaland, top of the pool at 6.22 xP. He scored
+12, so 36, and the chip added 12 against 6.2 forecast. `ep_next` would also have captained him
+(8.4). The fielded XI was the model's best XI from the 15, forecast 54.5 with Haaland as a normal
+captain, or 60.7 tripled. Actual 63 against a 60 average.
+
+Haaland (36) and De Cuyper (10) carried the week. The other nine starters scored 17 between them.
+The misses were Groß (4.88 xP, 3), Gibbs-White (4.60, 2), Calvert-Lewin (4.45, 2), Gabriel
+(4.42, 2), Silva (4.29, 2) and Gomez (4.23, 2). On the bench, Kinsky scored 10, Ajayi 4 and
+Tavernier 2. Rudoni did not play. That left 16 points on the bench. Best XI from the 15 in
+hindsight, with Kinsky, Ajayi and Tavernier in and Haaland tripled: 75.
+
+No `records/gw17` was written: the advisor run on 26 December saved `plan_gw17` and the pool log
+only, so the GW17 chip advice is not on file. The triple captain was the advisor's call
+(confirmed after the week), so GW17 followed the advice in full.
+
+**Plan churn.** From `plan_gw16` to `plan_gw17`: the GW17 move changed from Rudoni → Ødegaard to
+Emersonn → Calvert-Lewin. That drops GW18's Emersonn → Barry. Rudoni is now sold in GW18, for
+Szoboszlai, not Ødegaard. Szoboszlai scored 10 in GW17. Tavernier → Wirtz (GW19) became
+Gibbs-White → Wirtz (GW21). Muharemović → Jacquet (GW20) became Ajayi → Jacquet. One move is
+new: Raya → Trafford (GW19).
+
 ## Files
 
 | File | What it is |
