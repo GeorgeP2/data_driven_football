@@ -92,6 +92,7 @@ PYTHONPATH=src python -m football_stats.relegation --points 8 --gameweek 11
 PYTHONPATH=src python -m football_stats.model_comparison
 PYTHONPATH=src python -m football_stats.simulation --provisional   # simulate the rest of the season
 PYTHONPATH=src python -m football_stats.simulation --backtest      # score it against XGBoost
+PYTHONPATH=src python -m football_stats.site                       # build the stats site pages (docs/site.md)
 pytest
 ```
 
