@@ -26,7 +26,11 @@ from fpl_optimiser.backtest.chips import Chip, ChipState, choose_chip
 from fpl_optimiser.backtest.history import GameweekRecord
 from fpl_optimiser.backtest.planner import DEFAULT_DISCOUNT, DEFAULT_HORIZON, plan_transfers
 from fpl_optimiser.backtest.points_model import PointsModel
-from fpl_optimiser.backtest.transfers import PlannedGameweek, optimise_transfers
+from fpl_optimiser.backtest.transfers import (
+    PlannedGameweek,
+    TransferDecision,
+    optimise_transfers,
+)
 from fpl_optimiser.backtest.wildcard import wildcard_gain
 from fpl_optimiser.expected_points import StaticProvider
 from fpl_optimiser.live import (
@@ -196,6 +200,28 @@ def pair_transfers(
         if replacements:
             paired.append((outgoing, replacements.pop(0)))
     return paired
+
+
+def advised_decision(
+    chip: Chip | None,
+    planned: TransferDecision,
+    weeks: list[int],
+    *,
+    free_hit: TransferDecision | None = None,
+    wildcard: TransferDecision | None = None,
+) -> tuple[TransferDecision, list[int]]:
+    """The squad the advice shows, and the weeks its plan covers, once the chip is chosen.
+
+    A transfer chip replaces the free-transfer plan, so showing that plan under a "play the
+    wildcard" heading recommends a squad nobody would field. The wildcard keeps the whole
+    horizon, since its squad is held after this week; the free hit's squad is for this week
+    alone.
+    """
+    if chip is Chip.FREE_HIT and free_hit is not None:
+        return free_hit, weeks[:1]
+    if chip is Chip.WILDCARD and wildcard is not None:
+        return wildcard, weeks
+    return planned, weeks
 
 
 def horizon_value(
@@ -565,6 +591,11 @@ def main(argv: list[str] | None = None) -> int:
             )
             logger.info("bootstrap-static saved to %s", snapshot)
 
+        bench_weights = (
+            BenchWeights.uniform(args.bench_weight)
+            if args.bench_weight is not None
+            else DEFAULT_BENCH_WEIGHTS
+        )
         decision = plan_transfers(
             views,
             points_by_gameweek,
@@ -575,11 +606,7 @@ def main(argv: list[str] | None = None) -> int:
             bank_tenths=bank,
             free_transfers=free_transfers,
             defence_club_cap=args.defence_club_cap,
-            bench_weights=(
-                BenchWeights.uniform(args.bench_weight)
-                if args.bench_weight is not None
-                else DEFAULT_BENCH_WEIGHTS
-            ),
+            bench_weights=bench_weights,
         )
 
         if args.log_forecast is not None:
@@ -629,11 +656,7 @@ def main(argv: list[str] | None = None) -> int:
                     bank_tenths=bank,
                     free_transfers=free_transfers,
                     defence_club_cap=args.defence_club_cap,
-                    bench_weights=(
-                        BenchWeights.uniform(args.bench_weight)
-                        if args.bench_weight is not None
-                        else DEFAULT_BENCH_WEIGHTS
-                    ),
+                    bench_weights=bench_weights,
                 ),
                 free_hit_gain=(
                     free_hit.squad.starting_expected_points
@@ -643,10 +666,27 @@ def main(argv: list[str] | None = None) -> int:
                 ),
             )
             chip, chip_reason = chip_decision.chip, chip_decision.reason
-            if chip is Chip.FREE_HIT and free_hit is not None:
-                # Show the squad the chip lends for the week, not the plan it sets aside.
-                decision = free_hit
-                weeks = [gameweek]
+            # `wildcard_gain` measures the chip but keeps only its value, so the squad it would
+            # play is solved again here, and only in the rare week it is chosen.
+            wildcard = None
+            if chip is Chip.WILDCARD:
+                wildcard = plan_transfers(
+                    views,
+                    points_by_gameweek,
+                    rules,
+                    transfer_rules,
+                    current_squad_ids=set(squad_ids),
+                    purchase_prices=purchase_prices,
+                    bank_tenths=bank,
+                    free_transfers=free_transfers,
+                    wildcard=True,
+                    defence_club_cap=args.defence_club_cap,
+                    bench_weights=bench_weights,
+                )
+            # Show the squad the chip plays, not the plan it sets aside.
+            decision, weeks = advised_decision(
+                chip, decision, weeks, free_hit=free_hit, wildcard=wildcard
+            )
 
     except (RuntimeError, ValueError) as exc:
         raise SystemExit(f"fpl-advise: {exc}") from exc
