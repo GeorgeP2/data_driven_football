@@ -112,10 +112,9 @@ horizon, and tells you what to do — the transfer, the XI, the captain, the chi
 it does not act, because the model has no idea what a manager said in a press conference an hour
 ago.
 
-Two caveats worth knowing. **Purchase prices are not public** — only the authenticated
-`/my-team/` endpoint has them — so today's market price stands in, which means the sell-on fee is
-not applied and the planner thinks it has slightly more money than it does. And the advisor needs
-an upcoming gameweek: between seasons it will tell you so rather than guess.
+Purchase prices are rebuilt from your public transfer history, so sales are priced with the
+real sell-on fee. The advisor needs an upcoming gameweek: between seasons it will tell you so
+rather than guess.
 
 ### The cold start, and why last season is loaded
 
