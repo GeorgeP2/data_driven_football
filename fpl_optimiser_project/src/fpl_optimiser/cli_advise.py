@@ -31,6 +31,7 @@ from fpl_optimiser.backtest.wildcard import wildcard_gain
 from fpl_optimiser.expected_points import StaticProvider
 from fpl_optimiser.live import (
     MODEL_FROM_GAMEWEEK,
+    chips_played,
     early_season_forecast,
     fetch_squad,
     free_transfers_for,
@@ -97,9 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--used-chips",
         nargs="*",
-        default=[],
+        default=None,
         metavar="CHIP",
-        help="Chips already used this half: wildcard, freehit, bboost, 3xc.",
+        help=(
+            "Chips already used this half: wildcard, freehit, bboost, 3xc. Derived from your "
+            "history by default; pass names only to override it."
+        ),
     )
     parser.add_argument(
         "--refresh", action="store_true", help="Re-fetch player history from the API."
@@ -591,8 +595,12 @@ def main(argv: list[str] | None = None) -> int:
         chip_reason = ""
         if not args.no_chips:
             state = ChipState()
-            for name in args.used_chips:
-                state.play(Chip(name), gameweek)
+            if args.used_chips is None:
+                for name, played_in in chips_played(args.team_id, gameweek):
+                    state.play(Chip(name), played_in)
+            else:
+                for name in args.used_chips:
+                    state.play(Chip(name), gameweek)
             # A free hit is built for this week alone, so it is the single-gameweek solve with
             # the transfer limit lifted — the same one the backtest engine uses.
             free_hit = None
