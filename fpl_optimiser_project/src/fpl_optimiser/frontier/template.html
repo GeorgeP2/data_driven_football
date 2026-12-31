@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frontier Diagnostic</title>
+<meta name="claude:search" content="An interactive Fantasy Premier League price-versus-expected-points chart that marks the Pareto frontier for each position and measures a squad against it. Pick a player to see who is cheaper and better, the best one-transfer swap, forecast against form, and the model's past forecasts against real points. Also known as a value frontier, efficient frontier or FPL transfer finder.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: controls on top, chart beside a player panel, squad table underneath. One accent hue; ink rings carry ownership. */
+:root {
+  --bg: #f3f5f2; --surface: #fcfcfb; --ink: #101411; --muted: #59615b; --line: #dfe3dd;
+  --accent: #2a78d6; --accent-soft: #e3eefb; --dot: #b1b7b0; --chip: #e9ece7;
+  --gkp: #c27c0e; --def: #1f9d6b; --mid: #2a78d6; --fwd: #c8457a;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121512; --surface: #1a1d1a; --ink: #eef0ec; --muted: #a9b0a9; --line: #2e332e;
+  --accent: #3987e5; --accent-soft: #1b2d45; --dot: #5d645d; --chip: #262a26; --gkp: #e0a03a; --def: #3dbb88; --mid: #3987e5; --fwd: #e06a98; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121512; --surface: #1a1d1a; --ink: #eef0ec; --muted: #a9b0a9; --line: #2e332e;
+  --accent: #3987e5; --accent-soft: #1b2d45; --dot: #5d645d; --chip: #262a26; --gkp: #e0a03a; --def: #3dbb88; --mid: #3987e5; --fwd: #e06a98; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 28px; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 18px; margin: 0; }
+.lede { color: var(--muted); max-width: 65ch; margin: 6px 0 0; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+.group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.seg, .weeks { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.seg button, .weeks button { background: var(--chip); border: 1px solid transparent; border-radius: 8px; padding: 7px 13px; font-weight: 500; }
+.seg button[aria-pressed="true"], .weeks button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.weeks button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search { position: relative; }
+.search input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; width: 210px; max-width: 100%; }
+.results { position: absolute; z-index: 5; top: 100%; left: 0; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 100%; box-shadow: 0 6px 20px rgba(0,0,0,.14); overflow: hidden; }
+.results button { display: flex; justify-content: space-between; gap: 16px; width: 100%; text-align: left; background: none; border: 0; padding: 7px 11px; white-space: nowrap; }
+.results button:hover { background: var(--chip); }
+.results span { color: var(--muted); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.chartbox { position: relative; }
+svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+svg text { font-family: var(--body); fill: var(--muted); font-size: 11.5px; }
+svg .lab { fill: var(--ink); font-size: 11.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+svg .lab.b { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 22px; height: 16px; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; z-index: 4; }
+.tip b { font-weight: 600; }
+
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.who h2 { font-size: 22px; }
+.meta { color: var(--muted); }
+.pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: var(--chip); }
+.pill.on { background: var(--accent-soft); color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin: 14px 0; }
+.stat .v { font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.2; }
+.stat .k { color: var(--muted); font-size: 13px; }
+.wk { display: grid; grid-template-columns: 44px minmax(0, 86px) minmax(0, 1fr) 38px; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; }
+.wk.off { opacity: .4; }
+.wk .bar { height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.wk .fx { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.note { color: var(--muted); font-size: 13px; margin: 0; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; text-align: left; }
+.link:hover { text-decoration: underline; }
+.rowline { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.r, th.r { text-align: right; }
+tr.cur td { background: var(--accent-soft); }
+.gapbar { display: inline-block; height: 6px; border-radius: 0 3px 3px 0; background: var(--dot); vertical-align: middle; margin-right: 8px; }
+.foot { color: var(--muted); font-size: 13px; max-width: 80ch; margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">FPL __SEASON__ · model forecast for __WEEKS__ · run __RUN__, after GW__KNOWN__</div>
+    <h1>Frontier Diagnostic</h1>
+    <p class="lede">Price against expected points for every player the model rates. A player is on the frontier when nobody in their position is both cheaper and forecast to score more. Pick a player to see who beats them and what one transfer could buy instead.</p>
+  </header>
+
+  <div class="controls">
+    <div class="group"><span class="eyebrow">Position</span><div class="seg" id="seg"></div></div>
+    <div class="group"><span class="eyebrow">Points</span><div class="seg" id="mode"></div></div>
+    <div class="group" id="weeksgroup"><span class="eyebrow">Gameweeks counted</span><div class="weeks" id="weeks"></div></div>
+    <div class="group search"><label class="eyebrow" for="q">Find a player</label><input id="q" type="search" placeholder="Name or team" autocomplete="off"><div class="results" id="results" hidden></div></div>
+  </div>
+
+  <div class="main">
+    <div class="panel">
+      <div class="chartbox" id="chartbox"><svg id="chart" role="img" aria-label="Scatter plot of price against expected points with the Pareto frontier"></svg><div class="tip" id="tip" hidden></div></div>
+      <div class="legend" id="poslegend" hidden><span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="5" fill="var(--gkp)"/></svg>GKP</span><span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="5" fill="var(--def)"/></svg>DEF</span><span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="5" fill="var(--mid)"/></svg>MID</span><span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="5" fill="var(--fwd)"/></svg>FWD</span><span>Large dots and the dark line: frontier with positions pooled. For show only, since transfers are like-for-like.</span></div>
+      <div class="legend">
+        <span><svg viewBox="0 0 22 16"><path d="M1 11H9V5H21" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="9" cy="5" r="4" fill="var(--accent)"/></svg>On the frontier</span>
+        <span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="3.5" fill="var(--dot)"/></svg>Dominated</span>
+        <span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="11" cy="8" r="3" fill="var(--dot)"/></svg>In your squad</span>
+        <span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2.5"/><circle cx="11" cy="8" r="3" fill="var(--dot)"/></svg>Planned buy</span>
+        <span><svg viewBox="0 0 22 16"><rect x="1" y="1" width="20" height="14" fill="var(--accent-soft)"/></svg>Cheaper and better than the selected player</span>
+        <span><svg viewBox="0 0 22 16"><defs><pattern id="hatchk" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--accent)" stroke-width="1.2" opacity=".6"/></pattern></defs><rect x="1" y="1" width="20" height="14" fill="var(--accent-soft)" opacity=".5"/><rect x="1" y="1" width="20" height="14" fill="url(#hatchk)"/></svg>Better, and affordable with the <span id="banktxt">£3.3m</span> bank (your players only)</span>
+      </div>
+    </div>
+    <div class="panel" id="detail" aria-live="polite"></div>
+  </div>
+
+  <div class="panel">
+    <div class="who" style="justify-content:space-between"><h2>Forecast against form</h2><div class="seg" id="formseg"></div></div>
+    <p class="note" style="margin:4px 0 10px">Each player's forecast points per gameweek (over the gameweeks counted above) against what they have actually averaged. Above the dashed line the model expects more than they have been scoring; below it, less.</p>
+    <div class="chartbox" id="fbox"><svg id="fchart" role="img" aria-label="Scatter of forecast points per gameweek against actual points per gameweek so far"></svg><div class="tip" id="ftip" hidden></div></div>
+    <p class="note num" id="fstats" style="margin-top:8px"></p>
+    <div class="legend">
+      <span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="11" cy="8" r="3" fill="var(--accent)"/></svg>In your squad</span>
+      <span><svg viewBox="0 0 22 16"><circle cx="11" cy="8" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2.5"/><circle cx="11" cy="8" r="3" fill="var(--accent)"/></svg>Planned buy</span>
+      <span><svg viewBox="0 0 22 16"><path d="M1 15L21 1" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Forecast equals form</span>
+      <span>Labelled: your squad, planned buys and the biggest gaps either way</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="who" style="justify-content:space-between"><h2>Forecast against what happened</h2><div class="seg" id="hseg"></div></div>
+    <p class="note" style="margin:4px 0 10px">Each dot is one player in one gameweek: the forecast the live advisor logged before that deadline against the points he then scored. These are the logged forecasts for __HISTWEEKS__, the weeks since the current model went in, injury flags included. Dots are jittered up and down so the whole-number scores don't stack.</p>
+    <div class="chartbox" id="hbox"><svg id="hchart" role="img" aria-label="Scatter of forecast points against actual points, one dot per player per gameweek"></svg><div class="tip" id="htip" hidden></div></div>
+    <p class="note num" id="hstats" style="margin-top:8px"></p>
+    <div class="legend">
+      <span><svg viewBox="0 0 22 16"><path d="M2 12L8 9L14 6L20 3" fill="none" stroke="var(--ink)" stroke-width="2"/><circle cx="8" cy="9" r="2.5" fill="var(--ink)"/><circle cx="14" cy="6" r="2.5" fill="var(--ink)"/></svg>Average actual points per forecast band, with 95% interval</span>
+      <span><svg viewBox="0 0 22 16"><path d="M1 15L21 1" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Forecast equals actual</span>
+      <span>Selected player's weeks are highlighted</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Your squad against the frontier</h2>
+    <p class="note" id="gapnote" style="margin:4px 0 10px">Gap is how many expected points the best player at the same price or less would add, over the gameweeks counted above.</p>
+    <div class="tablebox"><table id="squad"></table></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="ftitle">Frontier</h2>
+    <div class="tablebox" style="margin-top:8px"><table id="ftable"></table></div>
+  </div>
+
+  <p class="foot">Forecast made on __RUN__, after GW__KNOWN__ was final. Prices are today's market prices; sell-on fees are not applied, so budgets run slightly high. The model under-forecasts rotation and fringe players, but players it expects to start are close to calibrated, so rankings matter more than totals. The frontier ignores the three-per-club limit, sell prices, captaincy and bench value. It is a check on the transfer plan, not a replacement for it: restricting buys to the frontier scored 641 against 657 in the GW1–11 replay.</p>
+</div>
+
+<script>
+const DATA = __DATA__;
+const POS = ["GKP", "DEF", "MID", "FWD"], POSNAME = {GKP: "Goalkeepers", DEF: "Defenders", MID: "Midfielders", FWD: "Forwards", ALL: "All players"};
+const P = DATA.players, W = DATA.weeks, byName = Object.fromEntries(P.map(p => [p.n + "|" + p.t, p]));
+const planOut = Object.fromEntries(DATA.plan.map(m => [m.out, m])), planIn = Object.fromEntries(DATA.plan.map(m => [m.in, m]));
+const state = {hgw: 0, form: "s", mode: "f", pos: "MID", on: W.map(() => true), sel: null, q: ""};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const val = p => state.mode === "a" ? p.tp : p.x.reduce((s, v, i) => s + (state.on[i] ? v : 0), 0);
+const f1 = v => state.mode === "a" ? String(Math.round(v)) : v.toFixed(1), money = c => "£" + c.toFixed(1) + "m";
+const inPos = pos => pos === "ALL" ? P : P.filter(p => p.p === pos);
+const NH = P[0].h.length, ACT = "GW1–" + NH, LAST5 = "GW" + (NH - 4) + "–" + NH;
+$("banktxt").textContent = money(DATA.bank);
+function frontier(pos) {
+  let best = -1; const out = [];
+  for (const p of inPos(pos).slice().sort((a, b) => a.c - b.c || val(b) - val(a))) if (val(p) > Math.max(best, 0) + 1e-9) { out.push(p); best = val(p); }
+  return out;
+}
+const dominators = p => inPos(p.p).filter(q => q !== p && q.c <= p.c && val(q) >= val(p) && (q.c < p.c || val(q) > val(p))).sort((a, b) => val(b) - val(a));
+const gap = p => Math.max(0, Math.max(...inPos(p.p).filter(q => q.c <= p.c).map(val)) - val(p));
+function bestSwap(p) {
+  const c = inPos(p.p).filter(q => !q.o && q.c <= p.c + DATA.bank + 1e-9).sort((a, b) => val(b) - val(a))[0];
+  return c && val(c) > val(p) ? c : null;
+}
+function ticks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+let pts = [];
+function drawChart() {
+  const svg = $("chart"), w = Math.max(300, $("chartbox").clientWidth), h = Math.round(Math.max(320, Math.min(520, w * 0.66)));
+  const m = {l: 42, r: 18, t: 14, b: 40}, pool = inPos(state.pos).filter(p => val(p) > 0), fr = frontier(state.pos), frSet = new Set(fr);
+  const cs = pool.map(p => p.c), vs = pool.map(val);
+  const x0 = Math.min(...cs) - 0.15, x1 = Math.max(...cs) + 0.25, y0 = Math.max(0, Math.min(...vs) - 0.6), y1 = Math.max(...vs) * 1.07;
+  const X = c => m.l + (c - x0) / (x1 - x0) * (w - m.l - m.r), Y = v => h - m.b - (v - y0) / (y1 - y0) * (h - m.t - m.b);
+  let s = "";
+  for (const t of ticks(y0, y1, 6)) s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+  for (const t of ticks(x0, x1, w < 520 ? 5 : 8)) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--line)"/><text x="${X(t)}" y="${h - m.b + 16}" text-anchor="middle">${t}</text>`;
+  s += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">Price (£m)</text><text transform="translate(12 ${(m.t + h - m.b) / 2}) rotate(-90)" text-anchor="middle">${state.mode === "a" ? "Actual points, " + ACT : "Expected points"}</text>`;
+  const all = state.pos === "ALL", ring = state.sel, sel = state.sel && state.sel.p === state.pos ? state.sel : null;
+  $("poslegend").hidden = !all;
+  if (sel) s += `<rect x="${m.l}" y="${m.t}" width="${Math.max(0, X(sel.c) - m.l)}" height="${Math.max(0, Y(val(sel)) - m.t)}" fill="var(--accent-soft)"/>`;
+  const reach = sel && sel.o ? sel.c + DATA.bank : null;
+  if (reach !== null) {
+    const xa = X(sel.c), xb = Math.min(w - m.r, X(reach)), hh = Math.max(0, Y(val(sel)) - m.t);
+    s += `<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--accent-soft)" opacity=".4"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--accent)" stroke-width="1.2" opacity=".45"/></pattern></defs>`;
+    s += `<rect x="${xa}" y="${m.t}" width="${Math.max(0, xb - xa)}" height="${hh}" fill="url(#hatch)"/>`;
+    if (X(reach) <= w - m.r) s += `<line x1="${xb}" x2="${xb}" y1="${m.t}" y2="${m.t + hh}" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="${xb - 5}" y="${m.t + 13}" text-anchor="end" style="fill:var(--ink)">${money(reach)}</text>`;
+  }
+  if (fr.length) {
+    let d = `M${X(fr[0].c)} ${Y(val(fr[0]))}`;
+    for (let i = 1; i < fr.length; i++) d += `H${X(fr[i].c)}V${Y(val(fr[i]))}`;
+    s += `<path d="${d}H${w - m.r}" fill="none" stroke="var(--${all ? "ink" : "accent"})" stroke-width="2"/>`;
+  }
+  const q = state.q.toLowerCase();
+  pts = pool.map(p => ({p, x: X(p.c), y: Y(val(p)), f: frSet.has(p)}));
+  pts.sort((a, b) => (a.f - b.f) || ((a.p.o || 0) - (b.p.o || 0)));
+  for (const d of pts) {
+    const p = d.p;
+    if (p.o || planIn[p.n]) s += `<circle cx="${d.x}" cy="${d.y}" r="9" fill="none" stroke="var(--ink)" stroke-width="1.5"${p.o ? "" : ' stroke-dasharray="3 2.5"'}/>`;
+    if (p === ring) s += `<circle cx="${d.x}" cy="${d.y}" r="12.5" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+    s += `<circle cx="${d.x}" cy="${d.y}" r="${d.f ? 5.5 : 3.5}" fill="var(--${all ? p.p.toLowerCase() : d.f ? "accent" : "dot"})"${all && !d.f ? ' fill-opacity=".45"' : ""} stroke="var(--surface)" stroke-width="1.5"/>`;
+  }
+  const inReach = reach === null ? [] : pts.filter(d => !d.p.o && d.p.c > sel.c && d.p.c <= reach + 1e-9 && val(d.p) > val(sel)).sort((a, b) => val(b.p) - val(a.p)).slice(0, 3);
+  const want = pts.filter(d => d.p === ring || d.f || d.p.o || planIn[d.p.n] || inReach.includes(d) || (q && (d.p.n + " " + d.p.t).toLowerCase().includes(q)))
+    .sort((a, b) => (b.p === ring) - (a.p === ring) || (b.p.o || 0) - (a.p.o || 0) || b.f - a.f);
+  const boxes = [];
+  for (const d of want) {
+    const lab = d.p.n + (all ? " · " + d.p.p : ""), tw = lab.length * 6.4 + 6;
+    for (const [dx, dy, anchor] of [[11, -8, "start"], [11, 14, "start"], [-11, -8, "end"], [-11, 14, "end"]]) {
+      const bx = anchor === "start" ? d.x + dx : d.x + dx - tw, by = d.y + dy - 11, b = [bx, by, bx + tw, by + 14];
+      if (b[0] < m.l || b[2] > w - 2 || b[1] < 2 || b[3] > h - m.b) continue;
+      if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+      if (pts.some(o => o !== d && o.x > b[0] - 5 && o.x < b[2] + 5 && o.y > b[1] - 4 && o.y < b[3] + 4 && (o.f || o.p.o))) continue;
+      boxes.push(b);
+      s += `<text class="lab${d.f || d.p === ring ? " b" : ""}" x="${d.x + dx}" y="${d.y + dy}" text-anchor="${anchor}">${esc(lab)}</text>`;
+      break;
+    }
+  }
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = s;
+}
+function nearest(ev) {
+  const svg = $("chart"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = vb.width / r.width;
+  const mx = (ev.clientX - r.left) * k, my = (ev.clientY - r.top) * k;
+  let best = null, bd = 22 * 22;
+  for (const d of pts) { const dd = (d.x - mx) ** 2 + (d.y - my) ** 2; if (dd < bd) { bd = dd; best = d; } }
+  return best && {d: best, px: best.x / k, py: best.y / k, width: r.width};
+}
+$("chart").addEventListener("mousemove", ev => {
+  const n = nearest(ev), tip = $("tip");
+  if (!n) { tip.hidden = true; $("chart").style.cursor = ""; return; }
+  tip.innerHTML = `<b>${esc(n.d.p.n)}</b> · ${esc(n.d.p.t)} · ${n.d.p.p} · ${money(n.d.p.c)} · ${f1(val(n.d.p))} ${state.mode === "a" ? "pts" : "xP"}`;
+  tip.hidden = false; $("chart").style.cursor = "pointer";
+  const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(n.width - tw, n.px - tw / 2)) + "px"; tip.style.top = (n.py > 60 ? n.py - 44 : n.py + 16) + "px";
+});
+$("chart").addEventListener("mouseleave", () => { $("tip").hidden = true; });
+$("chart").addEventListener("click", ev => { const n = nearest(ev); if (n) select(n.d.p); });
+
+const fcPer = p => p.x.reduce((s, v, i) => s + (state.on[i] ? v : 0), 0) / state.on.filter(Boolean).length;
+const formPer = p => { const h = state.form === "s" ? p.h : p.h.slice(-5); return h.reduce((a, b) => a + b, 0) / h.length; };
+function betacf(a, b, x) {
+  let c = 1, d = 1 - (a + b) * x / (a + 1); d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; c = Math.abs(c) < 1e-300 ? 1e-300 : c; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; c = Math.abs(c) < 1e-300 ? 1e-300 : c;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break;
+  }
+  return h;
+}
+function lgamma(z) {
+  const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let x = z, y = z, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let ser = 1.000000000190015;
+  for (const c of g) ser += c / ++y;
+  return -t + Math.log(2.5066282746310005 * ser / x);
+}
+function ibeta(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+const fTail = (F, d1, d2) => F <= 0 ? 1 : ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2);
+const fmtP = p => p < 0.001 ? "< 0.001" : "= " + p.toPrecision(2);
+function formStats(pool) {
+  const n = pool.length, a = pool.map(formPer), f = pool.map(fcPer), mean = v => v.reduce((s, x) => s + x, 0) / v.length;
+  const ma = mean(a), mf = mean(f), sst = a.reduce((s, x) => s + (x - ma) ** 2, 0);
+  const sseLine = a.reduce((s, x, i) => s + (x - f[i]) ** 2, 0);
+  const sff = f.reduce((s, x) => s + (x - mf) ** 2, 0), b1 = f.reduce((s, x, i) => s + (x - mf) * (a[i] - ma), 0) / sff, b0 = ma - b1 * mf;
+  const sseFit = a.reduce((s, x, i) => s + (x - b0 - b1 * f[i]) ** 2, 0), mse = sseFit / (n - 2);
+  return {n, r2Line: 1 - sseLine / sst, r2Fit: 1 - sseFit / sst, b0, b1, pFit: fTail((sst - sseFit) / mse, 1, n - 2), pLine: fTail((sseLine - sseFit) / 2 / mse, 2, n - 2), bias: ma - mf};
+}
+
+let fpts = [];
+function drawForm() {
+  const svg = $("fchart"), w = Math.max(300, $("fbox").clientWidth), h = Math.round(Math.max(300, Math.min(480, w * 0.55)));
+  const all = state.pos === "ALL", m = {l: 42, r: 18, t: 14, b: 40}, pool = inPos(state.pos).filter(p => p.h);
+  const hi = Math.max(...pool.map(formPer), ...pool.map(fcPer), 1) * 1.06;
+  const X = v => m.l + v / hi * (w - m.l - m.r), Y = v => h - m.b - v / hi * (h - m.t - m.b);
+  let s = "";
+  for (const t of ticks(0, hi, 6)) s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+  for (const t of ticks(0, hi, w < 520 ? 5 : 8)) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--line)"/><text x="${X(t)}" y="${h - m.b + 16}" text-anchor="middle">${t}</text>`;
+  s += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">Actual points per gameweek, ${state.form === "s" ? ACT : LAST5}</text><text transform="translate(12 ${(m.t + h - m.b) / 2}) rotate(-90)" text-anchor="middle">Forecast xP per gameweek</text>`;
+  s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(hi)}" y2="${Y(hi)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  fpts = pool.map(p => ({p, x: X(formPer(p)), y: Y(fcPer(p)), r: fcPer(p) - formPer(p)}));
+  fpts.sort((a, b) => ((a.p.o || planIn[a.p.n]) ? 1 : 0) - ((b.p.o || planIn[b.p.n]) ? 1 : 0));
+  for (const d of fpts) {
+    const p = d.p, mark = p.o || planIn[p.n];
+    if (mark) s += `<circle cx="${d.x}" cy="${d.y}" r="8" fill="none" stroke="var(--ink)" stroke-width="1.5"${p.o ? "" : ' stroke-dasharray="3 2.5"'}/>`;
+    if (p === state.sel) s += `<circle cx="${d.x}" cy="${d.y}" r="11.5" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+    s += `<circle cx="${d.x}" cy="${d.y}" r="${mark ? 4.5 : 3.5}" fill="var(--${all ? p.p.toLowerCase() : "accent"})"${mark ? "" : ' fill-opacity=".45"'} stroke="var(--surface)" stroke-width="1"/>`;
+  }
+  const out = fpts.slice().sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 8);
+  const want = fpts.filter(d => d.p === state.sel || d.p.o || planIn[d.p.n] || out.includes(d))
+    .sort((a, b) => (b.p === state.sel) - (a.p === state.sel) || (b.p.o || 0) - (a.p.o || 0));
+  const boxes = [];
+  for (const d of want) {
+    const lab = d.p.n + (all ? " · " + d.p.p : ""), tw = lab.length * 6.4 + 6;
+    for (const [dx, dy, anchor] of [[10, -7, "start"], [10, 13, "start"], [-10, -7, "end"], [-10, 13, "end"]]) {
+      const bx = anchor === "start" ? d.x + dx : d.x + dx - tw, by = d.y + dy - 11, b = [bx, by, bx + tw, by + 14];
+      if (b[0] < m.l || b[2] > w - 2 || b[1] < 2 || b[3] > h - m.b) continue;
+      if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+      boxes.push(b);
+      s += `<text class="lab${d.p === state.sel || d.p.o ? " b" : ""}" x="${d.x + dx}" y="${d.y + dy}" text-anchor="${anchor}">${esc(lab)}</text>`;
+      break;
+    }
+  }
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = s;
+  const st = formStats(pool);
+  $("fstats").innerHTML = st.n < 4 ? "" : `<b>Against the line y = x:</b> R² ${st.r2Line.toFixed(2)}; test that actual = forecast, p ${fmtP(st.pLine)}. Players average ${Math.abs(st.bias).toFixed(2)} pts per GW ${st.bias >= 0 ? "more" : "less"} than forecast.<br><b>Best-fit line:</b> actual = ${st.b0.toFixed(2)} + ${st.b1.toFixed(2)} × forecast, R² ${st.r2Fit.toFixed(2)}, p ${fmtP(st.pFit)} (n = ${st.n}).`;
+}
+function nearestF(ev) {
+  const svg = $("fchart"), r = svg.getBoundingClientRect(), k = svg.viewBox.baseVal.width / r.width;
+  const mx = (ev.clientX - r.left) * k, my = (ev.clientY - r.top) * k;
+  let best = null, bd = 22 * 22;
+  for (const d of fpts) { const dd = (d.x - mx) ** 2 + (d.y - my) ** 2; if (dd < bd) { bd = dd; best = d; } }
+  return best && {d: best, px: best.x / k, py: best.y / k, width: r.width};
+}
+$("fchart").addEventListener("mousemove", ev => {
+  const n = nearestF(ev), tip = $("ftip");
+  if (!n) { tip.hidden = true; $("fchart").style.cursor = ""; return; }
+  const p = n.d.p;
+  tip.innerHTML = `<b>${esc(p.n)}</b> · ${esc(p.t)} · ${p.p} · ${money(p.c)} · forecast ${fcPer(p).toFixed(1)} · actual ${formPer(p).toFixed(1)} per GW`;
+  tip.hidden = false; $("fchart").style.cursor = "pointer";
+  const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(n.width - tw, n.px - tw / 2)) + "px"; tip.style.top = (n.py > 60 ? n.py - 44 : n.py + 16) + "px";
+});
+$("fchart").addEventListener("mouseleave", () => { $("ftip").hidden = true; });
+$("fchart").addEventListener("click", ev => { const n = nearestF(ev); if (n) select(n.d.p); });
+$("formseg").addEventListener("click", e => { const b = e.target.closest("[data-form]"); if (b) { state.form = b.dataset.form; drawControls(); drawForm(); } });
+
+const HIST = __HIST__;
+const POSK = ["GKP", "DEF", "MID", "FWD"], byId = Object.fromEntries(P.map(p => [p.id, p])), HG = Object.keys(HIST.H).map(Number).sort((a, b) => a - b);
+function hRows() {
+  const out = [];
+  for (const [g, rows] of Object.entries(HIST.H)) {
+    if (state.hgw && +g !== state.hgw) continue;
+    for (const [id, x, a] of rows) { const nm = HIST.N[id], pos = POSK[nm[1]]; if (state.pos === "ALL" || state.pos === pos) out.push({id, g: +g, x, a, pos, n: nm[0], t: nm[2]}); }
+  }
+  return out;
+}
+function ranksOf(v) {
+  const o = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]), r = new Array(v.length);
+  for (let i = 0; i < o.length;) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++; for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2; i = j + 1; }
+  return r;
+}
+function pearson(a, b) { const n = a.length, ma = a.reduce((s, x) => s + x, 0) / n, mb = b.reduce((s, x) => s + x, 0) / n; let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; } return sab / Math.sqrt(saa * sbb); }
+let hpts = [];
+const jit = (id, g) => { const v = Math.sin(id * 12.9898 + g * 78.233) * 43758.5453; return (v - Math.floor(v)) - 0.5; };
+function drawHist() {
+  const svg = $("hchart"), w = Math.max(300, $("hbox").clientWidth), h = Math.round(Math.max(320, Math.min(520, w * 0.6)));
+  const all = state.pos === "ALL", m = {l: 42, r: 18, t: 14, b: 40}, rows = hRows();
+  const xmax = Math.max(...rows.map(r => r.x), 1) * 1.05, ymin = Math.min(-2, ...rows.map(r => r.a)) - 0.5, ymax = Math.max(...rows.map(r => r.a), 4) + 0.8;
+  const X = v => m.l + v / xmax * (w - m.l - m.r), Y = v => h - m.b - (v - ymin) / (ymax - ymin) * (h - m.t - m.b);
+  let s = "";
+  for (const t of ticks(ymin, ymax, 6)) s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+  for (const t of ticks(0, xmax, w < 520 ? 5 : 8)) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--line)"/><text x="${X(t)}" y="${h - m.b + 16}" text-anchor="middle">${t}</text>`;
+  s += `<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">Forecast xP for the gameweek</text><text transform="translate(12 ${(m.t + h - m.b) / 2}) rotate(-90)" text-anchor="middle">Actual points that gameweek</text>`;
+  s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(Math.min(xmax, ymax))}" y2="${Y(Math.min(xmax, ymax))}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  const op = rows.length > 3000 ? 0.18 : rows.length > 800 ? 0.3 : 0.5;
+  hpts = rows.map(r => ({r, x: X(r.x), y: Y(r.a + jit(r.id, r.g) * 0.7)}));
+  const selId = state.sel ? state.sel.id : null;
+  for (const d of hpts) if (d.r.id !== selId) s += `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="2.3" fill="var(--${all ? d.r.pos.toLowerCase() : "dot"})" fill-opacity="${op}"/>`;
+  const edges = [0, 0.25, 0.75, 1.5, 2.25, 3, 3.75, 4.5, 6, 99];
+  const bins = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const b = rows.filter(r => r.x >= edges[i] && r.x < edges[i + 1]);
+    if (b.length < 15) continue;
+    const mx = b.reduce((s, r) => s + r.x, 0) / b.length, ma = b.reduce((s, r) => s + r.a, 0) / b.length;
+    const sd = Math.sqrt(b.reduce((s, r) => s + (r.a - ma) ** 2, 0) / (b.length - 1)), se = 1.96 * sd / Math.sqrt(b.length);
+    bins.push({mx, ma, se, n: b.length});
+  }
+  for (const b of bins) s += `<line x1="${X(b.mx)}" x2="${X(b.mx)}" y1="${Y(b.ma - b.se)}" y2="${Y(b.ma + b.se)}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if (bins.length) s += `<path d="${bins.map((b, i) => (i ? "L" : "M") + X(b.mx) + " " + Y(b.ma)).join("")}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  for (const b of bins) s += `<circle cx="${X(b.mx)}" cy="${Y(b.ma)}" r="3.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.5"/>`;
+  for (const d of hpts) if (d.r.id === selId) s += `<circle cx="${d.x}" cy="${d.y}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/><text class="lab" x="${d.x + 8}" y="${d.y + 4}">GW${d.r.g}</text>`;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = s;
+  const n = rows.length;
+  if (n < 10) { $("hstats").textContent = ""; return; }
+  const x = rows.map(r => r.x), a = rows.map(r => r.a), sx = x.reduce((s, v) => s + v, 0), sa = a.reduce((s, v) => s + v, 0);
+  const ma = sa / n, mx = sx / n, sst = a.reduce((s, v) => s + (v - ma) ** 2, 0), sseLine = a.reduce((s, v, i) => s + (v - x[i]) ** 2, 0);
+  const sxx = x.reduce((s, v) => s + (v - mx) ** 2, 0), b1 = x.reduce((s, v, i) => s + (v - mx) * (a[i] - ma), 0) / sxx, b0 = ma - b1 * mx;
+  const sseFit = a.reduce((s, v, i) => s + (v - b0 - b1 * x[i]) ** 2, 0), mse = sseFit / (n - 2);
+  const rho = pearson(ranksOf(x), ranksOf(a));
+  $("hstats").innerHTML = `<b>${state.hgw ? "GW" + state.hgw : "GW" + HG[0] + "–" + HG[HG.length - 1]}, ${n.toLocaleString()} player-gameweeks.</b> Players scored ${(sa / sx).toFixed(2)}× what was forecast. Rank correlation ${rho.toFixed(2)}.<br><b>Against y = x:</b> R² ${(1 - sseLine / sst).toFixed(2)}; test that actual = forecast, p ${fmtP(fTail((sseLine - sseFit) / 2 / mse, 2, n - 2))}.<br><b>Best-fit line:</b> actual = ${b0.toFixed(2)} + ${b1.toFixed(2)} × forecast, R² ${(1 - sseFit / sst).toFixed(2)}, p ${fmtP(fTail((sst - sseFit) / mse, 1, n - 2))}.`;
+}
+function nearestH(ev) {
+  const svg = $("hchart"), r = svg.getBoundingClientRect(), k = svg.viewBox.baseVal.width / r.width;
+  const mx = (ev.clientX - r.left) * k, my = (ev.clientY - r.top) * k;
+  let best = null, bd = 12 * 12;
+  for (const d of hpts) { const dd = (d.x - mx) ** 2 + (d.y - my) ** 2; if (dd < bd) { bd = dd; best = d; } }
+  return best && {d: best, px: best.x / k, py: best.y / k, width: r.width};
+}
+$("hchart").addEventListener("mousemove", ev => {
+  const n = nearestH(ev), tip = $("htip");
+  if (!n) { tip.hidden = true; $("hchart").style.cursor = ""; return; }
+  const r = n.d.r;
+  tip.innerHTML = `<b>${esc(r.n)}</b> · ${esc(r.t)} · ${r.pos} · GW${r.g} · forecast ${r.x.toFixed(1)} · scored ${r.a}`;
+  tip.hidden = false; $("hchart").style.cursor = byId[r.id] ? "pointer" : "";
+  const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(n.width - tw, n.px - tw / 2)) + "px"; tip.style.top = (n.py > 60 ? n.py - 44 : n.py + 16) + "px";
+});
+$("hchart").addEventListener("mouseleave", () => { $("htip").hidden = true; });
+$("hchart").addEventListener("click", ev => { const n = nearestH(ev); if (n && byId[n.d.r.id]) select(byId[n.d.r.id]); });
+$("hseg").addEventListener("click", e => { const b = e.target.closest("[data-hgw]"); if (b) { state.hgw = +b.dataset.hgw; drawControls(); drawHist(); } });
+
+function pbtn(p, extra) { return `<button class="link" data-k="${esc(p.n + "|" + p.t)}">${esc(p.n)}</button>${extra || ""}`; }
+function drawDetail() {
+  const p = state.sel, el = $("detail");
+  if (!p) { el.innerHTML = `<h2>Pick a player</h2><p class="note">Click a point on the chart, a row in the tables, or search by name.</p>`; return; }
+  const dom = dominators(p), g = gap(p), v = val(p), mx = Math.max(...inPos(p.p).flatMap(q => q.x), 0.1);
+  let s = `<div class="who"><h2>${esc(p.n)}</h2><span class="meta">${esc(p.t)} · ${p.p} · ${money(p.c)}</span></div>
+    <div style="margin-top:8px"><span class="pill ${dom.length || v <= 0 ? "" : "on"}">${v <= 0 ? (state.mode === "a" ? "No points yet" : "Not expected to play") : dom.length ? `Dominated by ${dom.length} player${dom.length > 1 ? "s" : ""}` : "On the frontier"}</span>${p.o ? ' <span class="pill">In your squad</span>' : ""}</div>
+    <div class="stats"><div class="stat"><div class="v num">${f1(v)}</div><div class="k">${state.mode === "a" ? "actual points" : "expected points"}</div></div>
+    <div class="stat"><div class="v num">${g > 0.005 ? "−" + f1(g) : "0.0"}</div><div class="k">gap to frontier</div></div>
+    <div class="stat"><div class="v num">${(v / p.c).toFixed(1)}</div><div class="k">points per £1m</div></div></div>`;
+  W.forEach((gw, i) => { s += `<div class="wk${state.on[i] ? "" : " off"}"><span>GW${gw}</span><span class="fx">${esc((DATA.fix[p.t] || [])[i] || "")}</span><span><span class="bar" style="display:block;width:${Math.max(1, p.x[i] / mx * 100)}%"></span></span><span class="num" style="text-align:right">${p.x[i].toFixed(2)}</span></div>`; });
+  if (p.a !== undefined) s += `<p class="note" style="margin-top:8px">Flagged: the model gives ${Math.round(p.a * 100)}% availability and has discounted every week.</p>`;
+  if (planOut[p.n]) s += `<p class="note" style="margin-top:8px">The plan sells ${esc(p.n)} in GW${planOut[p.n].gw} for ${esc(planOut[p.n].in)}.</p>`;
+  if (planIn[p.n]) s += `<p class="note" style="margin-top:8px">The plan buys ${esc(p.n)} in GW${planIn[p.n].gw} for ${esc(planIn[p.n].out)}.</p>`;
+  s += `<div class="sec"><span class="eyebrow">Cheaper or same price, and better</span>`;
+  if (!dom.length) s += `<p class="note">Nobody. Any ${p.p} forecast to score more costs more.</p>`;
+  for (const q of dom.slice(0, 6)) s += `<div class="rowline">${pbtn(q, ` <span class="meta" style="margin-right:auto">${esc(q.t)} · ${money(q.c)}</span>`)}<span class="num">+${f1(val(q) - v)}</span></div>`;
+  if (dom.length > 6) s += `<p class="note">and ${dom.length - 6} more</p>`;
+  s += `</div>`;
+  if (p.o) {
+    const b = bestSwap(p);
+    s += `<div class="sec"><span class="eyebrow">Best one-transfer swap</span>`;
+    s += b ? `<div class="rowline">${pbtn(b, ` <span class="meta" style="margin-right:auto">${esc(b.t)} · ${money(b.c)}</span>`)}<span class="num">+${f1(val(b) - v)}</span></div><p class="note">Best ${p.p} you don't own within ${money(p.c + DATA.bank)} (this price plus the £${DATA.bank.toFixed(1)}m bank).</p>`
+           : `<p class="note">No ${p.p} within ${money(p.c + DATA.bank)} is forecast to score more.</p>`;
+    s += `</div>`;
+  }
+  el.innerHTML = s;
+}
+function drawTables() {
+  const mine = P.filter(p => p.o).map(p => ({p, g: gap(p), d: dominators(p).length})).sort((a, b) => ((val(a.p) > 0) - (val(b.p) > 0)) || (b.g - a.g)), mg = Math.max(...mine.map(r => r.g), 0.1);
+  $("squad").innerHTML = `<thead><tr><th>Player</th><th>Pos</th><th class="r">Price</th><th class="r">${state.mode === "a" ? "Pts" : "xP"}</th><th>Gap to frontier</th><th>Status</th><th>Plan</th></tr></thead><tbody>` +
+    mine.map(r => `<tr class="${r.p === state.sel ? "cur" : ""}"><td>${pbtn(r.p)}</td><td>${r.p.p}</td><td class="r num">${money(r.p.c)}</td><td class="r num">${f1(val(r.p))}</td>
+      <td class="num"><span class="gapbar" style="width:${r.g / mg * 90}px"></span>${r.g > 0.005 ? "−" + f1(r.g) : "0.0"}</td>
+      <td>${val(r.p) <= 0 ? (state.mode === "a" ? "No points yet" : "Not expected to play") : r.d ? `Dominated by ${r.d}` : '<span class="pill on">Frontier</span>'}</td><td>${planOut[r.p.n] ? `Sell GW${planOut[r.p.n].gw} for ${esc(planOut[r.p.n].in)}` : "Keep"}</td></tr>`).join("") + `</tbody>`;
+  const fr = frontier(state.pos);
+  $("ftitle").textContent = `${POSNAME[state.pos]} on the frontier${state.pos === "ALL" ? " (positions pooled)" : ""}`;
+  $("ftable").innerHTML = `<thead><tr><th>Player</th><th>Team</th><th class="r">Price</th><th class="r">${state.mode === "a" ? "Pts" : "xP"}</th><th class="r">Extra ${state.mode === "a" ? "pts" : "xP"} per extra £1m</th><th></th></tr></thead><tbody>` +
+    fr.map((p, i) => `<tr class="${p === state.sel ? "cur" : ""}"><td>${pbtn(p)}</td><td>${esc(p.t)}${state.pos === "ALL" ? " · " + p.p : ""}</td><td class="r num">${money(p.c)}</td><td class="r num">${f1(val(p))}</td>
+      <td class="r num">${i ? ((val(p) - val(fr[i - 1])) / (p.c - fr[i - 1].c)).toFixed(1) : "—"}</td><td>${p.o ? "In your squad" : planIn[p.n] ? `Planned buy, GW${planIn[p.n].gw}` : ""}</td></tr>`).join("") + `</tbody>`;
+}
+function drawControls() {
+  $("seg").innerHTML = [...POS, "ALL"].map(k => `<button type="button" data-pos="${k}" aria-pressed="${k === state.pos}">${k === "ALL" ? "All" : k}</button>`).join("");
+  $("hseg").innerHTML = [0, ...HG].map(g => `<button type="button" data-hgw="${g}" aria-pressed="${g === state.hgw}">${g ? "GW" + g : "All"}</button>`).join("");
+  $("formseg").innerHTML = [["s", "Season " + ACT], ["l", "Last 5 " + LAST5]].map(([k, l]) => `<button type="button" data-form="${k}" aria-pressed="${k === state.form}">${l}</button>`).join("");
+  $("mode").innerHTML = [["f", "Forecast GW" + W[0] + "–" + W[W.length - 1]], ["a", "Actual " + ACT]].map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${k === state.mode}">${l}</button>`).join("");
+  $("weeksgroup").hidden = state.mode === "a";
+  $("gapnote").textContent = state.mode === "a" ? "Gap is how many more points the best player at the same price or less has scored this season. Prices are today's, not what they cost at the time." : "Gap is how many expected points the best player at the same price or less would add, over the gameweeks counted above.";
+  $("weeks").innerHTML = W.map((g, i) => `<button type="button" data-w="${i}" aria-pressed="${state.on[i]}">GW${g}</button>`).join("");
+}
+function render() { drawControls(); drawChart(); drawDetail(); drawForm(); drawHist(); drawTables(); }
+function select(p) { state.sel = p; if (state.pos !== "ALL") state.pos = p.p; render(); }
+
+$("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) { state.mode = b.dataset.mode; render(); } });
+$("seg").addEventListener("click", e => { const b = e.target.closest("[data-pos]"); if (b) { state.pos = b.dataset.pos; render(); } });
+$("weeks").addEventListener("click", e => {
+  const b = e.target.closest("[data-w]"); if (!b) return;
+  const i = +b.dataset.w; if (state.on[i] && state.on.filter(Boolean).length === 1) return;
+  state.on[i] = !state.on[i]; render();
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-k]");
+  if (b && byName[b.dataset.k]) { select(byName[b.dataset.k]); $("results").hidden = true; }
+  else if (!e.target.closest(".search")) $("results").hidden = true;
+});
+$("q").addEventListener("input", e => {
+  state.q = e.target.value.trim(); const q = state.q.toLowerCase(), box = $("results");
+  const hits = q ? P.filter(p => (p.n + " " + p.t).toLowerCase().includes(q)).sort((a, b) => val(b) - val(a)).slice(0, 7) : [];
+  box.innerHTML = hits.map(p => `<button type="button" data-k="${esc(p.n + "|" + p.t)}">${esc(p.n)}<span>${esc(p.t)} · ${p.p} · ${money(p.c)}</span></button>`).join("");
+  box.hidden = !hits.length; drawChart();
+});
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawChart(); drawForm(); drawHist(); }, 80); });
+
+state.sel = P.filter(p => p.o).sort((a, b) => gap(b) - gap(a))[0] || null;
+if (state.sel) state.pos = state.sel.p;
+render();
+</script>
+</body>
+</html>
