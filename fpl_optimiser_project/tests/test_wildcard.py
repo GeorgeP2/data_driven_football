@@ -150,14 +150,10 @@ class TestTheLastChance:
 
 
 class TestTheChipIsModelledNotApproximated:
-    """Regression: a wildcard is not "a lot of free transfers".
+    """A wildcard is not "a lot of free transfers": it leaves the banked allowance untouched.
 
-    The first implementation passed `free_transfers=squad_size` to mean "unlimited". But the
-    allowance carries forward as `min(available - used + 1, cap)`, so a large opening bank is
-    one that *refills* — and the solver then prefers to spread its moves across the horizon
-    rather than spend them at once. On the rebuild fixture below that proxy valued the chip at
-    19 points *less* than not playing it, which the `max(0.0, ...)` floor would have reported
-    as a flat "worth nothing".
+    The first implementation passed `free_transfers=squad_size` to mean "unlimited", which spends
+    the bank along with everything else.
     """
 
     @staticmethod
@@ -185,18 +181,29 @@ class TestTheChipIsModelledNotApproximated:
         assert len(plan.transfers_in) == SQUAD_SIZE
         assert plan.hits == 0
 
-    def test_the_large_free_transfer_proxy_does_not_rebuild(self, rules) -> None:
-        # The tell that the proxy is wrong: given fifteen "free transfers" it declines to use
-        # them, because holding them back refills the bank.
-        proxy = self._plan(rules, free_transfers=SQUAD_SIZE, chip=False)
+    def test_a_wildcard_keeps_the_banked_transfers_for_next_week(self, rules) -> None:
+        from fpl_optimiser.backtest.planner import plan_transfers
 
-        assert len(proxy.transfers_in) < SQUAD_SIZE
+        # One good fifteen this week, the other every week after: worth hits to switch back.
+        views, points = _views(8.0)
+        for gameweek in (2, 3, 4, 5):
+            points[gameweek] = {i: 8.0 - p for i, p in points[gameweek].items()}
+        squad = {p.id for p in views[0].pool if p.id <= 100}
 
-    def test_the_chip_beats_the_proxy_it_replaced(self, rules) -> None:
-        assert (
-            self._plan(rules, free_transfers=1, chip=True).horizon_value
-            > self._plan(rules, free_transfers=SQUAD_SIZE, chip=False).horizon_value
-        )
+        def value(*, banked: int) -> float:
+            return plan_transfers(
+                views,
+                points,
+                rules,
+                TRANSFER_RULES,
+                current_squad_ids=squad,
+                purchase_prices={i: 45 for i in squad},
+                bank_tenths=0,
+                free_transfers=banked,
+                wildcard=True,
+            ).horizon_value
+
+        assert value(banked=4) > value(banked=1) + 1
 
     def test_a_wildcard_never_costs_a_hit(self, rules) -> None:
         assert self._plan(rules, free_transfers=0, chip=True).hits == 0
