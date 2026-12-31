@@ -422,6 +422,7 @@ PYTHONPATH=src python -m fpl_optimiser.cli_advise --team-id <your-entry-id> # we
 PYTHONPATH=src python -m fpl_optimiser.cli_backtest --season 2025-26        # season simulation
 PYTHONPATH=src python -m fpl_optimiser.cli_evaluate --season 2024-25        # forecast scoring
 PYTHONPATH=src python -m fpl_optimiser.forecast.calibrate                   # live calibration
+PYTHONPATH=src python -m fpl_optimiser.forecast.split --team-id <your-entry-id>  # error vs luck
 PYTHONPATH=src python -m fpl_optimiser.forecast.ranges                      # chance of every score, per player
 PYTHONPATH=src python -m fpl_optimiser.leagues.export && \
   PYTHONPATH=src python -m fpl_optimiser.leagues.build                      # league pages
