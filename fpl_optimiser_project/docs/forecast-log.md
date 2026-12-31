@@ -1,5 +1,9 @@
 # Forecast log
 
+> **31 December 2026.** Season totals quoted below for the five-week planner were measured while the
+> backtest could see the weeks it was planning over (`project-notes.md`, "The two leaks"). The live
+> readings are unaffected.
+
 Weekly record of what the live advisor predicted, so the forecast can be calibrated across the
 season instead of judged on whether a captain hauled.
 

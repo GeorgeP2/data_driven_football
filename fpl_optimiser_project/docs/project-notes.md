@@ -4,6 +4,16 @@ A running record of what this is, what has been built, what the numbers actually
 part most worth reading — the ideas that *failed measurement* so nobody spends a week rediscovering
 them. For how to run the tools, see the project `README.md`; this is the engineering log behind them.
 
+> **Corrected 31 December 2026: the backtest could see the future.** Two leaks, both now fixed with
+> regression tests in `tests/test_backtest_leaks.py`:
+>
+> 1. **Planning ahead.** The five-week planner was handed the results of the weeks it was planning
+>    over, cards included. It was worth about 160 points a season, and every figure below from a
+>    planner longer than one week was measured with it.
+> 2. **The FPL benchmark.** The archive's copy of `ep_next` was saved after the matches from GW2 on.
+>
+> The live advisor was never affected: it has no future to read. See "The two leaks" below.
+
 ---
 
 ## What it is
@@ -57,8 +67,8 @@ honestly.
 | Component | File | Verdict |
 |---|---|---|
 | CP-SAT squad optimiser | `optimise.py`, `model.py` | Exact, fast, done |
-| Multi-gameweek transfer planner | `backtest/planner.py` | **+105 pts** (biggest lever) |
-| Expected-points model | `backtest/points_model.py` | Beats FPL given equal info (see below) |
+| Multi-gameweek transfer planner | `backtest/planner.py` | Not shown to help: the +105 was the leak |
+| Expected-points model | `backtest/points_model.py` | Beats FPL's forecast (see below) |
 | Minutes model + calibration | `backtest/points_model.py` | The bottleneck; calibrated |
 | Team strength from xG | `backtest/strength.py` | Small MAE gain, neutral on rank |
 | Suspensions | `backtest/suspension.py` | **Works** — a fact, not a forecast |
@@ -70,25 +80,50 @@ honestly.
 ### The headline result, stated honestly
 
 On 2025-26 the full system scores ~2,125 against a real manager's 2,106. **That is not a win** —
-it is inside the noise band. What the season simulation *reliably* shows is where points come from:
-the planning horizon is worth ~105, the forecast ~50 over naive baselines, chips ~12. Perfect
+it is inside the noise band, and the ~2,125 used the leaky planner. The forecast is worth ~50 over
+naive baselines, which was measured on one-week transfers and so stands. Perfect
 foresight (the ceiling) is ~4,675, more than twice as far away again.
 
 ### The most important single finding
 
-Our forecast scores **0.707** rank correlation vs FPL's `ep_next` at **0.752** — we appear to lose.
-But given equal information about who is fit:
+**Our forecast beats FPL's.** Against `ep_next` rebuilt from earlier results, with neither side
+seeing injury news, GW2-38:
 
 ```
-  ours (blind to injuries)          0.707
-  FPL ep_next (sees injury flags)   0.752
-  ours + availability oracle        0.868
+              weeks ahead   ours    ep_next (rebuilt)
+  2023-24        36 / 37    0.720   0.689
+  2024-25        36 / 37    0.729   0.701
+  2025-26        36 / 37    0.751   0.725
 ```
 
-**Our scoring model is better than FPL's.** The entire gap is that `ep_next` is computed with access
-to injury flags, which are not retained historically so the backtest cannot see them. **In a live
-season we get them** — so the backtest structurally *understates* the live system, and the biggest
-lever is availability information, not the scoring model.
+This used to say FPL's forecast beat ours, 0.752 to 0.707, and put the gap down to injury flags. The
+gap was the leak. Live, where both see injury flags, the model leads 11-1 (`forecast-log.md`).
+
+Knowing who will play is still the biggest lever: our forecast with perfect knowledge of that
+scored 0.868.
+
+### The two leaks
+
+**Planning ahead.** Season totals at a 6-second solver limit, one run each:
+
+```
+  net points              2023-24   2024-25   2025-26    mean
+  5-week planner, leak       2222      2280      2273    2258
+  5-week planner, fixed      2088      2077      2116    2094
+  1-week transfers           2137      2209      2079    2142
+```
+
+With the leak gone, planning five weeks ahead lost to going week by week in two seasons of three.
+One run per season with about 30 points of noise in each is not enough to say it hurts, only that
+there is no evidence it helps. Two things could be holding it back: the 6-second limit (the live
+advisor allows 30), and a forecast that runs 13-15% high on the best players three and four weeks
+out. Nothing has been changed in the live advisor. Settings tuned on the five-week backtest
+(discount, hit penalty, bench weights) need measuring again before they are trusted.
+
+**The FPL benchmark.** Among players who played, the archive's number tracked the result of its own
+gameweek at 0.54-0.59 where values logged live before the deadline manage 0.17. `ep_next` is close
+to a player's mean points over the last 30 days: rebuilt that way it matches the live logs at 0.98.
+GW1 shows no clear sign of the leak, so the opening-squad backtest stands.
 
 ---
 
@@ -116,7 +151,7 @@ regression test.
 - **The live horizon was one gameweek, always.** `load_live_history` built records for the
   completed gameweeks plus *one* upcoming one, so `[gw for gw in history.gameweeks if gw >=
   gameweek][:horizon]` could only ever return a single element. **`--horizon` was inert live**:
-  the five-gameweek planner — the biggest lever in the table above at +105 points — ran as a
+  the five-gameweek planner — then thought to be the biggest lever — ran as a
   one-week planner against the API, with no error and no warning. It is why live runs churned
   transfers to chase one good fixture, the exact failure this project attributes to a one-week
   planner. Fixed by building `horizon` future gameweeks *and* giving `view_at` a `known_through`
@@ -178,10 +213,9 @@ figures came from.
    plus price, forecasting the GW1-7 average. Held with no transfers, its squads scored 341 / 412 /
    363 over GW1-7 in 2023-24 to 2025-26, against 309 / 334 / 307 for `ep_next`, each season scored
    with weights fitted on the other two. Transfers would close some of that gap.
-3. **There was no crossover either**, on a full-season comparison made before the fix: the model was
-   ahead of `ep_next` in ~5 of ~30 usable gameweeks. That has not been re-run. It is also blind to
-   injury flags, which the live advisor gets. Live, the model has been ahead since GW5 (see
-   `forecast-log.md`).
+3. **The crossover is at GW2.** This said there was none, on a full-season comparison made before the fix: the model was
+   ahead of `ep_next` in ~5 of ~30 usable gameweeks. **That was the leak in the archive's
+   `ep_next`.** Against a clean one the model is ahead in 36 of 37 weeks, starting at GW2.
 
 The lesson: when a bug in shared inputs is fixed, re-run the conclusions that depended on them.
 
@@ -199,8 +233,9 @@ pointing opposite ways is the signature of a level miscalibration, not an edge.
 ## Ideas that failed measurement — do not re-attempt without new data
 
 This is the most valuable section. Every one of these was well-motivated and sounded obviously
-good. The data said otherwise. The pattern: **clever modelling was worth ~nothing; the only things
-that paid were an arithmetic certainty (suspensions) and searching further ahead (the horizon).**
+good. The data said otherwise. The pattern: **clever modelling was worth ~nothing; the only thing
+that paid was an arithmetic certainty (suspensions).** (Searching further ahead was on this list
+until the leak was found.)
 
 - **A risk margin on transfer hits.** The live advisor proposes a four-transfer −12 every week,
   so the planner's hit penalty was swept (4, 6, 8, 12; the season still charged the real 4)
@@ -238,8 +273,8 @@ that paid were an arithmetic certainty (suspensions) and searching further ahead
 - **Suspensions.** Deterministic within the yellow-card cutoff (96% precision); red cards
   discounted not excluded (85%, appealable). Removes ~56 confident "ghost" starters a season. Needs
   no backtest to justify — a banned player scores zero.
-- **The planning horizon.** 1→3 weeks +73, 3→5 weeks +26. The single biggest lever, and an
-  engineering win (bigger solve) rather than a modelling one.
+- ~~**The planning horizon.** 1→3 weeks +73, 3→5 weeks +26.~~ Measured with the leak; see "The two
+  leaks".
 - **Minutes calibration.** The model claimed 98% start probability when 86% started. Capping at the
   measured ceiling (0.88) improved MAE, Brier *and* rank correlation.
 

@@ -238,7 +238,11 @@ def run_season(
             # re-plan next week with fresh information. This is what stops the blank-gameweek
             # panic that the one-week policy pays 16-point hits for.
             upcoming = [gw for gw in weeks if gw >= gameweek][:horizon]
-            views = [view] + [history.view_at(gw) for gw in upcoming[1:]]
+            # Every view knows only what this deadline knows. Left to its default, `view_at` would
+            # hand the plan the results of the weeks in between.
+            views = [view] + [
+                history.view_at(gw, known_through=gameweek - 1) for gw in upcoming[1:]
+            ]
             points_by_gameweek = {
                 v.gameweek: _expected_points_map(provider, v, history) for v in views
             }

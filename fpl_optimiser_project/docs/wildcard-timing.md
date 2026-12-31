@@ -64,7 +64,7 @@ weeks = [gw for gw in history.gameweeks if gw >= gameweek][: args.horizon]
 ```
 
 can only ever return a single element. **`--horizon` is inert live.** The five-gameweek planner
-— the biggest measured lever in the system at +105 points a season — runs as a one-week planner
+— then credited with +105 points a season, since traced to a backtest leak — runs as a one-week planner
 against the live API.
 
 This mattered here more than anywhere else, because a wildcard is *defined* as a multi-week
