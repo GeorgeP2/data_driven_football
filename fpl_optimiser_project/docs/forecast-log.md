@@ -32,7 +32,23 @@ Then, from the repo root, `make sync` to archive the pool log and snapshot to S3
 ```
 PYTHONPATH=src python -m fpl_optimiser.forecast.calibrate   # the forecast, all weeks pooled
 PYTHONPATH=src python -m fpl_optimiser.forecast.score 5     # one week's decision vs actuals
+PYTHONPATH=src python -m fpl_optimiser.forecast.split --team-id <id>   # error, decisions or luck
 ```
+
+Each weekly reading includes the split, which divides the points into four parts:
+
+- **forecast** — what the model expected of the team the advisor picked, after hits.
+- **repeating error** — what the model's misses in earlier weeks said to add. This is the part
+  that can be fixed. It is measured on every player forecast 2+ points, not on the team: at about
+  12 points of luck a week, one team's scores would need some 280 gameweeks to confirm a 2-point
+  error. Only the share the evidence supports is counted, so it is used before it is proven.
+- **decisions** — the fielded team's points less the advisor's. Zero when the advice was followed.
+- **luck** — the rest, meaning "not predictable by us yet". It includes high-scoring weeks and
+  points from auto-subs, which the forecast leaves out.
+
+The split only reports the repeating error; it does not change the advisor's forecasts. A week
+without a saved `plan_gw<NN>` is marked, and its transfers are taken as advised. Plans do not
+record chips, so chips are always taken as advised.
 
 ## What the numbers mean
 
