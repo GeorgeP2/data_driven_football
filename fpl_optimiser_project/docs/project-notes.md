@@ -156,38 +156,38 @@ regression test.
   next fortnight and GW4 was planned having never seen GW3. Now keyed by the last completed
   gameweek as well, so a newly finished gameweek is a cache miss.
 
-## The GW1 cliff, and why there is no crossover
+## GW1: the "cliff" was a bug
 
-Measured gameweek by gameweek on the rows FPL also forecast, over two independently cold-started
-seasons (2025-26 from 2024-25, 2024-25 from 2023-24):
+This section used to say the model has no signal at GW1, on rank correlations of 0.009 and 0.027.
+**That was wrong.** The backtest was giving players each other's history (the carry-over bug
+above), and the measurement was not re-run when that was fixed. Re-run on 31 December 2026:
 
 ```
-                  ours   ep_next
-  GW1 (2025-26)  0.009     0.468     n=690
-  GW1 (2024-25)  0.027     0.443     n=616
-  GW2+            ~0.73     ~0.79    both seasons
+                  model   ep_next
+  GW1 (2023-24)    0.42      0.52    n=658
+  GW1 (2024-25)    0.44      0.44    n=616
+  GW1 (2025-26)    0.37      0.47    n=690
 ```
 
-**At GW1 the model has no signal at all.** Not a weak forecast — a rank correlation of 0.009 is a
-coin. With no current-season minutes, every per-90 rate is shrunk to its positional mean and the
-pool collapses into near-ties. One round of real football restores it to ~0.73.
+Putting the old ids back gives 0.011 (2025-26) and 0.028 (2024-25), which is where the original
+figures came from.
 
-Two things fall out of this, and the second was a surprise:
+1. **The advisor still uses `ep_next` before `MODEL_FROM_GAMEWEEK` (2).** The model has signal at
+   GW1 but does not beat it.
+2. **The GW1 squad is picked by `forecast/opening.py`**: last season's minutes, points and chances,
+   plus price, forecasting the GW1-7 average. Held with no transfers, its squads scored 341 / 412 /
+   363 over GW1-7 in 2023-24 to 2025-26, against 309 / 334 / 307 for `ep_next`, each season scored
+   with weights fitted on the other two. Transfers would close some of that gap.
+3. **There was no crossover either**, on a full-season comparison made before the fix: the model was
+   ahead of `ep_next` in ~5 of ~30 usable gameweeks. That has not been re-run. It is also blind to
+   injury flags, which the live advisor gets. Live, the model has been ahead since GW5 (see
+   `forecast-log.md`).
 
-1. **The advisor now falls back on `ep_next` for gameweeks before `MODEL_FROM_GAMEWEEK` (2).**
-   This is the whole fix for "it takes a few weeks to start working".
-2. **There is no crossover.** Scored across both full seasons, the model is ahead of `ep_next` in
-   only ~5 of ~30 usable gameweeks, always narrowly. The intuition that it overtakes once it has
-   data is **false on this metric** — so the handover is at GW2 and no later, because a later one
-   would be fitting noise.
-
-The standing caveat still applies and cuts the other way: this comparison is blind to injury
-flags, which the live advisor *does* get and which the availability-oracle experiment valued at
-about +0.16 — far more than the ~0.04 the model trails by from GW2. So the honest reading is
-**GW1 is settled (use `ep_next`), GW2+ is genuinely too close to call from backtest evidence
-alone.** Do not read the ~0.04 as "FPL is better"; read it as "not separable without the flags".
+The lesson: when a bug in shared inputs is fixed, re-run the conclusions that depended on them.
 
 ## The squad this produced, before the fallback existed
+
+(Measured with the same mixed-up histories, so read it as what the bug did.)
 
 Worth recording because it looked plausible: with the carry-over wired but no `ep_next` fallback,
 the GW1 optimiser returned five defenders (three of them Brentford), a **goalkeeper as captain**,

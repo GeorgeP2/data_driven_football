@@ -316,10 +316,9 @@ def forecast_gameweek(
 ) -> dict[int, float]:
     """Expected points for every player in one gameweek, from whichever forecast is better here.
 
-    Before `model_from` the model has no current-season minutes and its ranking is measurably
-    worthless (0.009 and 0.027 rank correlation at GW1 across two seasons, against `ep_next`'s
-    0.468 and 0.443), so FPL's own forecast stands in. From `model_from` onward a single round
-    of real minutes restores it and the model takes over.
+    Before `model_from` the model has no current-season minutes and ranks players no better than
+    `ep_next` does (see `MODEL_FROM_GAMEWEEK`), so FPL's own forecast stands in. From `model_from`
+    onward the model takes over.
     """
     if view.gameweek < model_from:
         logger.info(
