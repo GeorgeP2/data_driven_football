@@ -19,8 +19,9 @@ Three things are measured here:
   lever, and one that has never been checked. When it says "70% chance of starting", do 70% of
   them start? An over-confident minutes model is how a squad ends up full of players who never
   take the pitch.
-- **FPL's own forecast**, as an external benchmark. The archive snapshots `ep_next` weekly. If our
-  model cannot out-forecast the one FPL ships for free, we have built nothing.
+- **FPL's own forecast**, as an external benchmark: if our model cannot out-forecast the one FPL
+  ships for free, we have built nothing. It is rebuilt from earlier results (`rebuilt_ep_next`),
+  because the archive's own copy was saved after the matches and has their results in it.
 """
 
 from __future__ import annotations
@@ -29,8 +30,8 @@ import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 
-from fpl_optimiser.backtest.history import GameweekRecord
 from fpl_optimiser.backtest.points_model import PointsModel, forecast_minutes
 from fpl_optimiser.backtest.season import SeasonHistory
 
@@ -38,10 +39,10 @@ logger = logging.getLogger(__name__)
 
 POSITION_NAMES = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
 
-MISSING_FORECAST_TOLERANCE = 0.99
-"""If this fraction of a gameweek's FPL forecasts are exactly zero, treat the whole gameweek as a
-failed snapshot rather than a forecast. The 2025-26 archive has 27 such gameweeks; scoring them as
-though FPL predicted nothing would flatter us enormously."""
+EP_NEXT_WINDOW = timedelta(days=30)
+EP_NEXT_LEAD = timedelta(days=1)
+"""FPL's form is a player's mean points over the last 30 days, read about a day before the first
+kickoff."""
 
 
 @dataclass
@@ -133,8 +134,8 @@ class Evaluation:
     by_position: dict[int, ForecastScore]
     minutes: Calibration
     fpl_benchmark: ForecastScore | None
-    """FPL's own forecast, scored on exactly the same rows as ours — or None if the archive never
-    captured it for this season."""
+    """FPL's own forecast, rebuilt, on exactly the same rows as ours — or None if there were no
+    kickoff times to rebuild it from."""
 
     ours_on_benchmark_rows: ForecastScore | None
     """Our forecast, restricted to the rows where FPL made one. The only fair comparison."""
@@ -166,7 +167,7 @@ def evaluate_season(
         actuals = history.actuals_at(gameweek)
         forecast = model.build(view, history)
 
-        fpl_usable = _fpl_forecast_usable(actuals)
+        ep_next = rebuilt_ep_next(history, gameweek)
 
         for player in view.pool:
             if view.fixture_count(player.id) == 0:
@@ -183,8 +184,8 @@ def evaluate_season(
             for _ in range(record.fixture_count):
                 minutes.add(starts.probability_starts, record.started > 0)
 
-            if fpl_usable and record.fpl_expected_points is not None:
-                fpl.add(record.fpl_expected_points, actual)
+            if player.id in ep_next:
+                fpl.add(ep_next[player.id], actual)
                 ours_paired.add(predicted, actual)
 
     has_benchmark = fpl.observations > 0
@@ -198,19 +199,43 @@ def evaluate_season(
     )
 
 
-def _fpl_forecast_usable(actuals: dict[int, GameweekRecord]) -> bool:
-    """Did the archive actually capture FPL's forecast this gameweek?
+def rebuilt_ep_next(history: SeasonHistory, gameweek: int) -> dict[int, float]:
+    """FPL's `ep_next` as it stood before this deadline, from earlier results alone.
 
-    It writes a literal 0.0 for every player when the weekly scrape failed, which is
-    indistinguishable from "FPL predicted nothing" unless you look at the whole gameweek at once.
-    Scoring those weeks would hand us a fraudulent win over the benchmark.
+    The archive's `xP` column cannot be used after GW1. It tracks the *result* of its own gameweek
+    with a correlation of 0.54-0.59 among players who played, where values logged live before
+    the deadline manage 0.17, and none of that is explained by past points.
+
+    `ep_next` turns out to be little more than form: this rebuild matches the values logged live
+    in GW8-17 2026-27 at a correlation of 0.98 for fit players with one fixture. It has no injury
+    flags, so like our own backtest forecast it is blind to them. That makes it a fair opponent
+    but a weaker one than the real `ep_next`.
+
+    Empty when the gameweek has no kickoff times, or nothing has been played in the window.
     """
-    values = [record.fpl_expected_points for record in actuals.values()]
-    known = [v for v in values if v is not None]
-    if not known:
-        return False
-    zeroes = sum(1 for v in known if v == 0.0)
-    return zeroes / len(known) < MISSING_FORECAST_TOLERANCE
+    kickoffs = [
+        fixture.kickoff
+        for record in history.actuals_at(gameweek).values()
+        for fixture in record.opponents
+        if fixture.kickoff is not None
+    ]
+    if not kickoffs:
+        return {}
+    read_at = min(kickoffs) - EP_NEXT_LEAD
+    points: dict[int, int] = {}
+    matches: dict[int, int] = {}
+    for earlier in (gw for gw in history.gameweeks if gw < gameweek):
+        for player_id, record in history.actuals_at(earlier).items():
+            played = [f.kickoff for f in record.opponents if f.kickoff is not None]
+            if played and read_at - EP_NEXT_WINDOW <= min(played) and max(played) < read_at:
+                points[player_id] = points.get(player_id, 0) + record.total_points
+                matches[player_id] = matches.get(player_id, 0) + len(played)
+    if not matches:
+        return {}
+    return {
+        player_id: record.fixture_count * points.get(player_id, 0) / matches.get(player_id, 1)
+        for player_id, record in history.actuals_at(gameweek).items()
+    }
 
 
 def _ranks(values: list[float]) -> list[float]:
@@ -270,13 +295,11 @@ def format_evaluation(evaluation: Evaluation) -> str:
 
     lines.append("")
     if evaluation.fpl_benchmark is None or evaluation.ours_on_benchmark_rows is None:
-        lines.append(
-            "  FPL benchmark     unavailable — the archive did not capture ep_next this season."
-        )
+        lines.append("  FPL benchmark     unavailable — no kickoff times to rebuild ep_next from.")
     else:
         theirs = evaluation.fpl_benchmark
         ours = evaluation.ours_on_benchmark_rows
-        lines.append(f"  Head to head, on the {ours.observations} rows FPL also forecast:")
+        lines.append(f"  Head to head, on the {ours.observations} rows with a rebuilt ep_next:")
         lines.append(
             f"    ours            rank-corr {ours.rank_correlation:>5.3f}   "
             f"MAE {ours.mean_absolute_error:>5.2f}"

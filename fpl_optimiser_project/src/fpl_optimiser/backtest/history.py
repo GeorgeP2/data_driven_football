@@ -102,11 +102,11 @@ class GameweekRecord:
     measure of defensive strength than the goals actually conceded."""
 
     fpl_expected_points: float | None
-    """FPL's own pre-deadline forecast (`ep_next`), as snapshotted by the archive.
+    """The archive's copy of FPL's own forecast, its `xP` column.
 
-    **A benchmark, never a model input.** It is the yardstick our forecast has to beat, and the
-    moment it leaks into a feature the comparison becomes meaningless. `None` where the archive
-    did not capture it — which is most of 2025-26."""
+    **Only fit for use at GW1.** From GW2 it was saved after the matches and has their results in
+    it, so it is neither a model input nor a fair benchmark; `evaluate.rebuilt_ep_next` is. `None`
+    where the archive has no value, and all zeroes for most of 2025-26."""
 
     opponents: tuple[Fixture, ...]
     """One entry per match: empty in a blank gameweek, two in a double."""

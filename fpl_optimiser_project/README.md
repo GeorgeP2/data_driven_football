@@ -182,8 +182,8 @@ player's scoring than the handful of goals he happens to have scored.
 **The planner** looks five gameweeks ahead and executes only the first, re-planning each week.
 This is what stops the squad churning. A one-week planner panics at blank gameweeks — it sees
 half the squad with no fixture, takes four transfers to chase players who do play, pays a
-16-point hit, and churns back the following week. Over the 2025-26 run-in that cost 48 points.
-Looking ahead cut total hits from 68 to 32.
+16-point hit, and churns back the following week. The points this was thought to save were measured
+with a leak; see the backtest below.
 
 ## Backtest
 
@@ -226,9 +226,19 @@ observation**, and roughly ten hyperparameters were tuned against it — which i
 model selection. Any future change that gains less than ~60 points has not been shown to do
 anything at all.
 
-What the table *does* show reliably is where the points are: the planning horizon is worth ~105
-over greedy transfers, the forecast ~50 over the naive baselines. Perfect foresight is the
-ceiling, and it is more than twice as far away again.
+**The planner rows in that table are too high.** Until 31 December 2026 the backtest let the planner
+see the results of the weeks it was planning over. Fixed, and re-run on three seasons:
+
+```
+  net points              2023-24   2024-25   2025-26    mean
+  5-week planner, leak       2222      2280      2273    2258
+  5-week planner, fixed      2088      2077      2116    2094
+  1-week transfers           2137      2209      2079    2142
+```
+
+So there is no evidence yet that planning ahead beats going week by week, though one run a season is
+too few to say it hurts. The model's ~50 points over the naive baselines came from one-week
+transfers, so that stands.
 
 ## Measuring the forecast, not the season
 
@@ -243,8 +253,7 @@ cannot be moved by a lucky captain pick.
 
 It reports rank correlation against actual points (the metric that matters — the optimiser only
 needs to know who out-scores whom), the minutes model's calibration, and a head-to-head against
-**FPL's own `ep_next`**, which the archive snapshots weekly and which is a genuinely independent
-yardstick.
+**FPL's own `ep_next`**, rebuilt from earlier results, which is an independent yardstick.
 
 ### What it found
 
@@ -317,29 +326,26 @@ player is still worth owning.
 Measured on 2024-25: 54 yellow-card bans applied, 52 correct (96% precision), and 56 confident
 ghosts correctly removed from selection.
 
-### Why we "lose" to FPL, and why it does not matter
+### Our forecast beats FPL's
 
-Our forecast scores 0.707 on rank correlation against FPL's 0.752. That looks bad until you ask
-where the gap is:
+Rank correlation with actual points, GW2-38, with neither side seeing injury news:
 
 ```
-  ours (blind to injuries)          0.707
-  FPL ep_next (sees injury flags)   0.752
-  ours + availability oracle        0.868
+              weeks ahead   ours    ep_next (rebuilt)
+  2023-24        36 / 37    0.720   0.689
+  2024-25        36 / 37    0.729   0.701
+  2025-26        36 / 37    0.751   0.725
 ```
 
-Given equal information about who is fit, our model is **far better** than FPL's. The entire gap
-is that `ep_next` is computed with access to the injury flags, and those flags are not retained
-historically — so the backtest can never see them.
+FPL's side is rebuilt from earlier results, because the archive's own copy was saved after the
+matches and contains them. An earlier version of this section used that copy and concluded that we
+lost, 0.707 to 0.752.
 
-**In a live season we get them.** Which means the backtest systematically *understates* the live
-system, and the biggest remaining lever is not the model at all: it is better availability
-information — press conferences, predicted line-ups, rotation risk. A data problem, not a
-modelling one.
+Knowing who will play is still the biggest lever: our forecast with perfect knowledge of that scored
+0.868. The live advisor gets injury flags that the backtest never can.
 
 **You cannot backtest `EpNextProvider`.** FPL's own forecast is a live-only field; the API does
-not retain past values, and the community archive's snapshot of it is zeroed for 27 of 2025-26's
-38 gameweeks. Backtest providers therefore build their forecasts from lagged history only.
+not retain past values, and the community archive's snapshot of it contains the results after GW1. Backtest providers therefore build their forecasts from lagged history only.
 
 **What it is for.** Auto-substitutions are the only mechanism by which a good bench pays off, so
 this is what lets you tune `bench_weight` with evidence instead of taste. Sweeping it over

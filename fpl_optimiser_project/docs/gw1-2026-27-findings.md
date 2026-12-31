@@ -20,8 +20,9 @@ This file is the record of one investigation and the decisions that came out of 
   and its history cache was not season-aware. Either alone made GW1 advice worthless.
 - ~~**The model must not pick the GW1 squad.** Measured over two seasons, its GW1 rank correlation
   is 0.009 and 0.027 — no signal at all. `ep_next` scores 0.468 and 0.443.~~ Wrong: see section 4.
-- **There is no crossover.** The model never durably overtakes `ep_next` on backtest evidence.
-  This contradicts the standing assumption and is the most useful thing here.
+- ~~**There is no crossover.** The model never durably overtakes `ep_next` on backtest evidence.~~
+  Wrong: the archive's `ep_next` contained the results from GW2 on. Against a clean copy the model is
+  ahead from GW2, in 36 of 37 weeks a season. See `project-notes.md`.
 
 ---
 
@@ -199,7 +200,7 @@ A rank correlation of 0.009 is not a weak forecast — it is a coin. With no cur
 every per-90 rate is shrunk to its positional mean and the pool collapses into near-ties. One
 round of real football restores it to ~0.73.
 
-### 4.2 There is no crossover
+### 4.2 There is no crossover (wrong: see the correction in the TL;DR)
 
 The model is ahead of `ep_next` in only **~5 of ~30 usable gameweeks per season**, always
 narrowly. The intuition that it overtakes once it has data is **false on this metric**.

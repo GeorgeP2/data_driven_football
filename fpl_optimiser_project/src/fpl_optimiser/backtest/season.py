@@ -319,10 +319,9 @@ class SeasonHistory:
             team_ratings=self.ratings_before(cutoff + 1),
             teams=teams,
             days_rest=days_rest,
-            # Suspensions read `gameweek`, not the cutoff, deliberately. A ban is served against
-            # fixtures, and the unplayed gameweeks in between carry a real schedule with zero
-            # cards — so counting them serves the ban down correctly and invents no new ones.
-            suspended=suspensions_at(self._records_by_player, gameweek),
+            # Suspensions need both. A ban is served against fixtures, so the gameweeks in
+            # between count; the cards shown in them are not known yet, so those do not.
+            suspended=suspensions_at(self._records_by_player, gameweek, known_through=cutoff),
         )
 
 
