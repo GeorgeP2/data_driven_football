@@ -49,7 +49,8 @@ DEFAULT_CACHE_DIR = Path.home() / ".cache" / "fpl_optimiser" / "live"
 _USER_AGENT = "fpl-optimiser/0.1"
 _UNAVAILABLE_STATUSES = frozenset({"i", "s", "u"})
 
-_UNLIMITED_TRANSFER_CHIPS = frozenset({"wildcard", "freehit"})
+_FREE_HIT = "freehit"
+_UNLIMITED_TRANSFER_CHIPS = frozenset({"wildcard", _FREE_HIT})
 """Chips that freeze the allowance: the week's transfers are free, and the count neither drains
 nor accrues. Measured, not assumed — see `free_transfers_for`."""
 
@@ -552,10 +553,23 @@ def free_transfers_for(team_id: int, gameweek: int, transfer_rules: TransferRule
     return banked
 
 
+def chips_played(team_id: int, gameweek: int) -> list[tuple[str, int]]:
+    """Each chip you played before `gameweek`, as (FPL name, gameweek it was played)."""
+    payload = _get(ENTRY_HISTORY_URL.format(team_id=team_id))
+    return [
+        (str(chip["name"]), int(chip["event"]))
+        for chip in payload.get("chips", [])
+        if int(chip["event"]) < gameweek
+    ]
+
+
 def fetch_squad(
     team_id: int, gameweek: int, bootstrap: dict[str, Any]
 ) -> tuple[list[int], int, dict[int, int]]:
-    """Your current squad: player ids, bank, and what you paid for each.
+    """The squad you hold after `gameweek`: player ids, bank, and what you paid for each.
+
+    A free hit lends a squad for one week and hands the old one back, so when one was active in
+    `gameweek` the picks and bank come from the last gameweek before it.
 
     **The purchase prices are estimates.** FPL publishes them only through the authenticated
     `/my-team/` endpoint; the public picks endpoint gives the players and nothing about what
@@ -579,6 +593,13 @@ def fetch_squad(
             f"No squad found for team {team_id} in GW{gameweek}. Check the team id, and note "
             f"that a squad is only public after that gameweek's deadline."
         )
+    if payload.get("active_chip") == _FREE_HIT:
+        logger.info(
+            "GW%d was a free hit, so planning from the squad it reverts to (GW%d).",
+            gameweek,
+            gameweek - 1,
+        )
+        return fetch_squad(team_id, gameweek - 1, bootstrap)
 
     prices = {int(e["id"]): int(e["now_cost"]) for e in bootstrap["elements"]}
     player_ids = [int(p["element"]) for p in picks]
