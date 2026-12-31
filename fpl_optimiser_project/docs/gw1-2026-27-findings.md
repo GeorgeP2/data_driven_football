@@ -8,14 +8,18 @@ This file is the record of one investigation and the decisions that came out of 
 
 ---
 
+> **Corrected 31 December 2026.** This log concluded that the model has no signal at GW1. That was
+> wrong: the measurement had players' histories mixed up. See the correction in section 4. The GW1
+> squad is now picked by `forecast/opening.py`, not `ep_next`.
+
 ## TL;DR
 
 - **The GW1 squad stands** (below). Built by `fpl-optimise` on FPL's `ep_next`. Enter it now,
   re-run `--refresh` on **Friday 21 August before 17:30 UTC**.
 - **Two silent bugs found and fixed** in the live advisor: it had no previous-season carry-over,
   and its history cache was not season-aware. Either alone made GW1 advice worthless.
-- **The model must not pick the GW1 squad.** Measured over two seasons, its GW1 rank correlation
-  is 0.009 and 0.027 — no signal at all. `ep_next` scores 0.468 and 0.443.
+- ~~**The model must not pick the GW1 squad.** Measured over two seasons, its GW1 rank correlation
+  is 0.009 and 0.027 — no signal at all. `ep_next` scores 0.468 and 0.443.~~ Wrong: see section 4.
 - **There is no crossover.** The model never durably overtakes `ep_next` on backtest evidence.
   This contradicts the standing assumption and is the most useful thing here.
 
@@ -145,6 +149,40 @@ built to remove.
 
 ## 4. The measurement that changed the plan
 
+### Correction, 31 December 2026
+
+FPL reissues player ids every summer. When this was measured, the backtest passed last season's
+records in under their old ids, so nearly every player was given someone else's history. That bug
+was fixed later (`backtest/carryover.py`), but the GW1 measurement was not re-run.
+
+Rank correlation at GW1, re-run on 31 December:
+
+| | old ids (the bug) | matched by name | `ep_next` |
+|---|---|---|---|
+| 2023-24 | 0.064 | **0.42** | 0.52 |
+| 2024-25 | 0.028 | **0.44** | 0.44 |
+| 2025-26 | 0.011 | **0.37** | 0.47 |
+
+Putting the bug back reproduces the 0.009 and 0.027 below almost exactly. So last season does say
+something about GW1. The model still does not beat `ep_next` there, so the advisor's GW2 handover
+stands.
+
+What changed is how the squad is picked. A forecast built from last season's minutes, points and
+chances, plus price, picks better opening squads than `ep_next`. Points over GW1-7, squad held with
+no transfers, weights fitted on the other seasons:
+
+| held-out season | `ep_next` | opening forecast |
+|---|---|---|
+| 2023-24 | 309 | 341 |
+| 2024-25 | 334 | 412 |
+| 2025-26 | 307 | 363 |
+| **mean** | **317** | **372** |
+
+Sections 4.1 and 4.4 below describe the bug as much as the model. The GW2+ figures were measured
+with the same mix-up and have not been re-run here. The rest is left as it was written.
+
+### As written in July
+
 Scored gameweek by gameweek on the rows FPL also forecast, over two independently cold-started
 seasons (2025-26 from 2024-25, 2024-25 from 2023-24).
 
@@ -212,6 +250,8 @@ model predicts confidently; goals are rare and get shrunk hard toward the positi
 ---
 
 ## 6. Actions
+
+*(These were for the 2026-27 opener. For the next one, `cli` uses the opening forecast by itself.)*
 
 1. **Enter the squad above now.** FPL allows unlimited edits before the GW1 deadline, so there is
    no cost to a placeholder and some risk in forgetting.

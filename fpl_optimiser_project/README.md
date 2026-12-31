@@ -81,6 +81,7 @@ the same protocol without the solver knowing anything changed. That is the natur
 | `--bench-weight 0..1` | How much bench points count (default 0.1). |
 | `--lock ID [ID ...]` | Players that must be in the squad. |
 | `--exclude ID [ID ...]` | Players to keep out. |
+| `--forecast auto\|ep_next\|opening` | Where expected points come from. `auto` (the default) uses last season before GW1 and `ep_next` after. |
 | `--ignore-availability` | Do not discount for injury/doubt. Answers "who would I pick in a healthy world?" — not for picking a real squad. |
 | `--refresh` | Re-fetch instead of using the cached payload. |
 
@@ -136,29 +137,29 @@ exactly the cold start this exists to remove.
 
 `--previous-season YYYY-YY` overrides which season is carried; `--no-carryover` turns it off.
 
-### GW1 uses FPL's forecast, not ours
+### Picking the GW1 squad
 
-The carry-over stops the model being *degenerate* at GW1. It does not make it *good*. Scored
-gameweek by gameweek across two cold-started seasons:
+Before GW1, `python -m fpl_optimiser.cli` picks from last season's minutes, points and chances
+(expected goals and assists), plus this season's price (`forecast/opening.py`). It forecasts the
+average over GW1-7, because the opening squad is mostly still there weeks later. From GW2 it goes
+back to `ep_next`; `--forecast ep_next` or `--forecast opening` forces either one.
 
-```
-                  ours   ep_next
-  GW1 (2025-26)  0.009     0.468
-  GW1 (2024-25)  0.027     0.443
-  GW2+            ~0.73     ~0.79
-```
+Points over GW1-7 from a squad picked before GW1 and held with no transfers, with the weights
+fitted on the other seasons:
 
-A rank correlation of 0.009 is not a weak forecast, it is a coin: with no current-season minutes
-every per-90 rate is shrunk to its positional mean and the pool becomes one big tie. So the
-advisor uses FPL's `ep_next` before `--model-from` (default GW2) and its own model from there.
+| held-out season | `ep_next` | opening forecast |
+|---|---|---|
+| 2023-24 | 309 | 341 |
+| 2024-25 | 334 | 412 |
+| 2025-26 | 307 | 363 |
+| **mean** | **317** | **372** |
 
-Note what this table does *not* show: a crossover. The model never durably overtakes `ep_next` —
-it wins ~5 of ~30 usable gameweeks. But the comparison is blind to injury flags, which the live
-advisor gets and which are worth more than the gap, so from GW2 the two are not separable on
-backtest evidence. GW1 is the only week where the answer is unambiguous, and that is the only
-week the fallback claims.
+Three seasons is a small sample, and transfers would close some of that gap. In GW1 alone the two
+are about level (55 against 57). Reproduce the table and refit the weights with
+`python -m fpl_optimiser.forecast.opening_backtest`.
 
-`--model-from 1` restores the old behaviour if you want to see it.
+The weekly advisor's own model still starts at GW2 (`--model-from`): at GW1 its rank correlation is
+0.37-0.44, against 0.44-0.52 for `ep_next`.
 
 ## How the model works
 

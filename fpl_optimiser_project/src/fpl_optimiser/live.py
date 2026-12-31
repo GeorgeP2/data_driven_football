@@ -293,34 +293,26 @@ def load_previous_season(
 MODEL_FROM_GAMEWEEK = 2
 """The first gameweek the model's own forecast is used. Before it, FPL's `ep_next` stands in.
 
-This is not a hedge, it is a measured result. Scored gameweek by gameweek on the rows FPL also
-forecast, over two independently cold-started seasons:
+Rank correlation at GW1, on the players in the game that week:
 
 ```
-             ours   ep_next
-  GW1       0.009     0.468      2025-26  (n=690)
-  GW1       0.027     0.443      2024-25  (n=616)
-  GW2+      ~0.73      ~0.79     both
+                  model   ep_next
+  GW1 (2023-24)    0.42      0.52    n=658
+  GW1 (2024-25)    0.44      0.44    n=616
+  GW1 (2025-26)    0.37      0.47    n=690
 ```
 
-At GW1 the model has nothing but last season's per-90 rates, every one of them shrunk hard
-toward its positional mean — so the pool collapses into near-ties and the ranking carries **no
-signal at all**. 0.009 is not a weak forecast, it is a coin. From GW2 a single round of real
-minutes restores it to ~0.73, and the remaining gap to `ep_next` is small enough that the live
-injury flags — which the backtest cannot see, and which the availability-oracle experiment
-valued far above it — plausibly close it.
-
-So the handover is at GW2, and deliberately no later: there is no crossover after which the
-model pulls ahead, and pretending otherwise would be reading noise. This guards the one
-gameweek where the evidence is overwhelming.
+The model has signal at GW1 but never beats `ep_next` there, and it is not the forecast that picks
+the GW1 squad: that is `forecast/opening.py`. An earlier version of this table gave the model 0.009
+and 0.027. That was a player-id mix-up, not the model; see `docs/gw1-2026-27-findings.md`.
 """
 
 
 def early_season_forecast(payload: dict[str, Any], rules: GameRules) -> dict[int, float]:
     """FPL's own `ep_next`, availability-discounted, keyed by player id.
 
-    What the advisor falls back on before `MODEL_FROM_GAMEWEEK`. It is a weak forecast — coarse
-    and clustered — but at GW1 it is the only one of the two carrying any signal.
+    What the advisor falls back on before `MODEL_FROM_GAMEWEEK`. It is coarse and clustered, but at
+    GW1 it still ranks players at least as well as the model does.
     """
     provider = EpNextProvider()
     return {player.id: provider(player) for player in parse_players(payload, rules)}

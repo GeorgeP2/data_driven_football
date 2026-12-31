@@ -175,7 +175,7 @@ class TestNameNormalisation:
 
 
 class TestEarlySeasonHandover:
-    """GW1 falls back on ep_next because the model measurably has no signal there."""
+    """GW1 falls back on ep_next because the model does not beat it there."""
 
     def test_the_fallback_is_ep_next_discounted_by_availability(self, rules) -> None:
         payload = bootstrap_payload()
@@ -190,7 +190,6 @@ class TestEarlySeasonHandover:
         assert early[12] == 0.0
 
     def test_the_handover_defaults_to_gameweek_two(self) -> None:
-        # GW1 is the one gameweek the evidence is unambiguous about.
         assert MODEL_FROM_GAMEWEEK == 2
         assert build_parser().parse_args(["--team-id", "1"]).model_from == 2
 
