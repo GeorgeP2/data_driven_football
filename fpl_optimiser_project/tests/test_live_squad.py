@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 from fpl_optimiser import live
 
-BOOTSTRAP = {"elements": [{"id": i, "now_cost": 40 + i} for i in range(1, 31)]}
+BOOTSTRAP = {
+    "elements": [{"id": i, "now_cost": 40 + i, "cost_change_start": 0} for i in range(1, 31)]
+}
 
 
 def _picks(ids, bank, chip=None):
@@ -18,13 +20,16 @@ def _picks(ids, bank, chip=None):
 
 @pytest.fixture
 def serve(monkeypatch):
-    """Serve one picks payload per gameweek."""
+    """Serve one picks payload per gameweek, for an entry that has made no transfers."""
 
     def _serve(by_gameweek):
         urls = {
             live.ENTRY_PICKS_URL.format(team_id=1, event=gw): payload
             for gw, payload in by_gameweek.items()
         }
+        base = live.ENTRY_HISTORY_URL.format(team_id=1).removesuffix("history/")
+        urls[f"{base}history/"] = {"current": [{"event": 1}], "chips": []}
+        urls[f"{base}transfers/"] = []
         monkeypatch.setattr(live, "_get", lambda url: urls[url])
 
     return _serve
