@@ -43,6 +43,7 @@ ELEMENT_SUMMARY_URL = "https://fantasy.premierleague.com/api/element-summary/{id
 FIXTURES_URL = "https://fantasy.premierleague.com/api/fixtures/"
 ENTRY_PICKS_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/event/{event}/picks/"
 ENTRY_HISTORY_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/history/"
+ENTRY_TRANSFERS_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/transfers/"
 
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "fpl_optimiser" / "live"
 
@@ -571,14 +572,8 @@ def fetch_squad(
     A free hit lends a squad for one week and hands the old one back, so when one was active in
     `gameweek` the picks and bank come from the last gameweek before it.
 
-    **The purchase prices are estimates.** FPL publishes them only through the authenticated
-    `/my-team/` endpoint; the public picks endpoint gives the players and nothing about what
-    they cost you. So today's market price stands in, which means the sell-on fee is not
-    applied and the planner will believe it has slightly more money than it really does — by
-    half of whatever your squad has risen in value.
-
-    In practice that is a few tenths of a million, and the recommendation is unlikely to turn
-    on it. If it matters to you, pass the real figures in.
+    The purchase prices come from `purchase_prices_for`, so the planner charges the real
+    sell-on fee rather than selling at market price.
 
     Returns:
         (player ids, bank in tenths, purchase price per player in tenths).
@@ -610,10 +605,61 @@ def fetch_squad(
             f"may have rolled over."
         )
 
-    logger.warning(
-        "Purchase prices are not public, so today's market prices are being used instead. The "
-        "sell-on fee is therefore not applied and the budget is a slight over-estimate."
-    )
-    purchase = {player_id: prices[player_id] for player_id in player_ids}
+    purchase = purchase_prices_for(team_id, player_ids, bootstrap)
     bank = int(payload.get("entry_history", {}).get("bank", 0))
     return player_ids, bank, purchase
+
+
+def purchase_prices_for(
+    team_id: int, player_ids: Sequence[int], bootstrap: dict[str, Any]
+) -> dict[int, int]:
+    """What you paid for each player you hold, in tenths, from public endpoints only.
+
+    The authenticated `/my-team/` endpoint states these directly, but they can be rebuilt
+    without it. A player bought by transfer cost the `element_in_cost` of the latest transfer
+    that brought him in. One held since the entry's first gameweek cost that gameweek's price:
+    `now_cost - cost_change_start` for an entry that started at GW1, otherwise the `value` in
+    his own history for that round.
+
+    Free-hit weeks are skipped, because the squad reverts afterwards and the players it lent
+    leave at no price at all.
+
+    This matters most for a chip. Selling at market price ignores the fee, which is small for
+    one transfer and large for a rebuild: at GW18 2026-27 it made a free hit squad look
+    affordable that was £1.0m over budget.
+    """
+    history = _get(ENTRY_HISTORY_URL.format(team_id=team_id))
+    free_hit_weeks = {
+        int(chip["event"]) for chip in history.get("chips", []) if chip.get("name") == "freehit"
+    }
+    started = min((int(e["event"]) for e in history.get("current", [])), default=1)
+
+    bought: dict[int, int] = {}
+    transfers = _get(ENTRY_TRANSFERS_URL.format(team_id=team_id))
+    for transfer in sorted(transfers, key=lambda t: str(t["time"])):
+        if int(transfer["event"]) not in free_hit_weeks:
+            bought[int(transfer["element_in"])] = int(transfer["element_in_cost"])
+
+    elements = {int(e["id"]): e for e in bootstrap["elements"]}
+    purchase: dict[int, int] = {}
+    for player_id in player_ids:
+        if player_id in bought:
+            purchase[player_id] = bought[player_id]
+            continue
+        element = elements[player_id]
+        if started == 1:
+            purchase[player_id] = int(element["now_cost"]) - int(element["cost_change_start"])
+            continue
+        rows = _get(ELEMENT_SUMMARY_URL.format(id=player_id)).get("history", [])
+        values = [int(r["value"]) for r in rows if int(r["round"]) == started]
+        if values:
+            purchase[player_id] = values[0]
+        else:
+            # No fixture in the entry's first gameweek, so no price on record for it.
+            logger.warning(
+                "No price on record for %s in GW%d; selling at market price instead.",
+                element.get("web_name", player_id),
+                started,
+            )
+            purchase[player_id] = int(element["now_cost"])
+    return purchase
