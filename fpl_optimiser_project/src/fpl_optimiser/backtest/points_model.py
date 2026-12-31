@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from fpl_optimiser.backtest.history import Fixture
 from fpl_optimiser.backtest.season import GameweekView, LaggedStats, SeasonHistory
 from fpl_optimiser.expected_points import StaticProvider
 from fpl_optimiser.players import Player
@@ -358,6 +359,48 @@ def build_priors(view: GameweekView) -> PositionPriors:
     )
 
 
+@dataclass(frozen=True)
+class PlayerRates:
+    """What we think this player does per 90 minutes, after shrinkage."""
+
+    goals: float
+    assists: float
+    bps: float
+    saves: float
+    defensive_contribution: float
+
+
+def player_rates(stats: LaggedStats, element_type: int, priors: PositionPriors) -> PlayerRates:
+    def rate(values: tuple[float, ...] | tuple[int, ...], prior: dict[int, float]) -> float:
+        return _shrunk_rate(float(sum(values)), stats.nineties, prior[element_type])
+
+    return PlayerRates(
+        goals=rate(stats.expected_goals, priors.expected_goals),
+        assists=rate(stats.expected_assists, priors.expected_assists),
+        bps=rate(stats.bps, priors.bps),
+        saves=rate(stats.saves, priors.saves),
+        defensive_contribution=rate(stats.defensive_contribution, priors.defensive_contribution),
+    )
+
+
+def playable_fixtures(player: Player, view: GameweekView) -> tuple[tuple[Fixture, ...], float]:
+    """The fixtures a player can appear in, and the odds a probable ban does not rule him out.
+
+    A yellow-card ban is administrative and certain, so those fixtures are simply removed — in a
+    double gameweek a one-match ban still leaves the second fixture, which is why this drops
+    matches rather than zeroing the player. A red-card ban can be appealed, so it is a heavy
+    discount rather than an exclusion: wrongly ruling a player out removes them from selection
+    entirely, and that is the expensive direction to be wrong in.
+    """
+    fixtures = view.fixtures.get(player.id, ())
+    ban = view.suspended.get(player.id)
+    if ban is None or not fixtures:
+        return fixtures, 1.0
+    fixtures = fixtures[ban.certain_matches :]
+    probable = bool(fixtures) and ban.probable_matches >= len(fixtures)
+    return fixtures, ban.availability if probable else 1.0
+
+
 def expected_points(
     player: Player,
     view: GameweekView,
@@ -377,24 +420,9 @@ def expected_points(
             points that nobody could have scored — and because the positional prior fires when a
             player has no minutes, it would do exactly that in GW1 of every older season.
     """
-    fixtures = view.fixtures.get(player.id, ())
+    fixtures, suspension_discount = playable_fixtures(player, view)
     if not fixtures:
         return 0.0
-
-    # Suspension. A yellow-card ban is administrative and certain, so those fixtures are simply
-    # removed — in a double gameweek a one-match ban still leaves the second fixture, which is why
-    # this drops matches rather than zeroing the player. A red-card ban can be appealed, so it is a
-    # heavy discount rather than an exclusion: wrongly ruling a player out removes them from
-    # selection entirely, and that is the expensive direction to be wrong in.
-    ban = view.suspended.get(player.id)
-    suspension_discount = 1.0
-    if ban is not None:
-        if ban.certain_matches:
-            fixtures = fixtures[ban.certain_matches :]
-            if not fixtures:
-                return 0.0
-        if ban.probable_matches >= len(fixtures):
-            suspension_discount = ban.availability
 
     stats = view.stats(player.id)
     minutes = forecast_minutes(
@@ -407,23 +435,9 @@ def expected_points(
         return 0.0
 
     element_type = player.element_type
-    nineties = stats.nineties
     ratings = view.team_ratings
     team_id = view.teams[player.id]
-
-    goals_per_90 = _shrunk_rate(
-        sum(stats.expected_goals), nineties, priors.expected_goals[element_type]
-    )
-    assists_per_90 = _shrunk_rate(
-        sum(stats.expected_assists), nineties, priors.expected_assists[element_type]
-    )
-    bps_per_90 = _shrunk_rate(float(sum(stats.bps)), nineties, priors.bps[element_type])
-    saves_per_90 = _shrunk_rate(float(sum(stats.saves)), nineties, priors.saves[element_type])
-    dc_per_90 = _shrunk_rate(
-        float(sum(stats.defensive_contribution)),
-        nineties,
-        priors.defensive_contribution[element_type],
-    )
+    rates = player_rates(stats, element_type, priors)
 
     total = 0.0
     for fixture in fixtures:
@@ -438,8 +452,8 @@ def expected_points(
         # Appearance: 1 point for playing at all, a second for reaching 60 minutes.
         points = minutes.probability_plays + minutes.probability_sixty
 
-        points += goals_per_90 * share * attack_multiplier * GOAL_POINTS[element_type]
-        points += assists_per_90 * share * attack_multiplier * ASSIST_POINTS
+        points += rates.goals * share * attack_multiplier * GOAL_POINTS[element_type]
+        points += rates.assists * share * attack_multiplier * ASSIST_POINTS
 
         # A clean sheet only pays if the player is still on the pitch at 60 minutes.
         clean_sheet = math.exp(-conceded) * minutes.probability_sixty
@@ -450,7 +464,7 @@ def expected_points(
             points += conceded * share * CONCEDED_PENALTY
 
         if element_type == 1:
-            points += saves_per_90 * share * SAVE_POINTS
+            points += rates.saves * share * SAVE_POINTS
 
         threshold = (
             DEFENSIVE_CONTRIBUTION_THRESHOLD.get(element_type) if defensive_contribution else None
@@ -466,13 +480,16 @@ def expected_points(
             # defender-matches would clear the bar against 14.6% that did (midfielders 2.0%
             # against 8.2%). Scored the same way, this form lands at 13.2% and 7.4%, with the
             # better Brier score and rank correlation of the forms tried.
-            clears_bar = _poisson_at_least(threshold, dc_per_90) * minutes.probability_sixty
+            clears_bar = (
+                poisson_at_least(threshold, rates.defensive_contribution)
+                * minutes.probability_sixty
+            )
             points += clears_bar * DEFENSIVE_CONTRIBUTION_POINTS
 
         # Bonus: the S-curve on expected BPS, and only if they are on the pitch long enough
         # to accumulate any.
         points += minutes.probability_sixty * _expected_bonus(
-            bps_per_90 * attack_multiplier, element_type
+            rates.bps * attack_multiplier, element_type
         )
 
         total += max(0.0, points)
@@ -490,7 +507,7 @@ def _expected_bonus(bps_per_90: float, element_type: int) -> float:
     )
 
 
-def _poisson_at_least(threshold: int, mean: float) -> float:
+def poisson_at_least(threshold: int, mean: float) -> float:
     """P(X >= threshold) for X ~ Poisson(mean)."""
     if mean <= 0:
         return 0.0

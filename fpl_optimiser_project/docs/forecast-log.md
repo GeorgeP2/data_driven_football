@@ -34,6 +34,27 @@ PYTHONPATH=src python -m fpl_optimiser.forecast.calibrate   # the forecast, all 
 PYTHONPATH=src python -m fpl_optimiser.forecast.score 5     # one week's decision vs actuals
 ```
 
+## The full range for each player
+
+`python -m fpl_optimiser.forecast.ranges --team-id <id>` gives the chance of every score, built
+from the same minutes, rates and team ratings as the forecast (`backtest/points_range.py`). It does
+not change the advice.
+
+Its constants come from 2023-24 and 2024-25. Checked on seasons it had not seen, for players
+forecast 2+ points:
+
+| | 2025-26 said | happened | 2026-27 GW8-17 said | happened |
+|---|---|---|---|---|
+| 3+ points | 39% | 41% | 40% | 44% |
+| 5+ | 25% | 25% | 25% | 26% |
+| 10+ | 5.3% | 5.6% | 5.2% | 5.6% |
+| 13+ | 2.1% | 2.1% | 2.0% | 1.8% |
+
+The fifth of players it rated likeliest to reach 10 were given 12% and 11%; 11% and 12% did. It
+beats giving every player with the same average the same range by 1-3% on Brier score, so most of
+what decides a haul is still chance. As a forecast of the average it is no better than the points
+model, which is why the advisor still uses that.
+
 ## What the numbers mean
 
 - **actual/xP** — 1.00 is unbiased. Above 1 the model under-forecasts.
