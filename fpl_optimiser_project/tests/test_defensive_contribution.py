@@ -15,11 +15,11 @@ from fpl_optimiser.backtest.history import Fixture
 from fpl_optimiser.backtest.points_model import (
     DEFENSIVE_CONTRIBUTION_POINTS,
     DEFENSIVE_CONTRIBUTION_THRESHOLD,
-    _poisson_at_least,
     _shrunk_rate,
     build_priors,
     expected_points,
     forecast_minutes,
+    poisson_at_least,
 )
 from fpl_optimiser.backtest.season import GameweekView
 from fpl_optimiser.backtest.strength import TeamRatings
@@ -63,7 +63,7 @@ class TestDefensiveContribution:
             build_priors(view).defensive_contribution[2],
         )
         expected = (
-            _poisson_at_least(DEFENSIVE_CONTRIBUTION_THRESHOLD[2], rate)
+            poisson_at_least(DEFENSIVE_CONTRIBUTION_THRESHOLD[2], rate)
             * minutes.probability_sixty
             * DEFENSIVE_CONTRIBUTION_POINTS
         )
