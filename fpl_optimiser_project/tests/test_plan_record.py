@@ -15,6 +15,7 @@ import json
 from datetime import UTC, datetime
 
 from fpl_helpers import make_player
+from fpl_optimiser.backtest.chips import Chip
 from fpl_optimiser.backtest.history import Fixture
 from fpl_optimiser.backtest.planner import plan_transfers
 from fpl_optimiser.backtest.season import GameweekView
@@ -108,6 +109,38 @@ class TestThePlanIsLogged:
         for week in logged["weeks"]:
             for move in week["transfers"]:
                 assert by_id[move["out_id"]].element_type == by_id[move["in_id"]].element_type
+
+    def test_the_advice_records_the_captain_xi_and_chip(self, rules, tmp_path) -> None:
+        # The captain call used to live only in prose, so a forgotten armband could not be
+        # checked against the advice after the deadline.
+        decision = _plan(rules)
+        squad = decision.squad
+        written = write_plan_log(
+            tmp_path,
+            payload={"events": [{"id": 1, "deadline_time": "2026-08-15T10:00:00Z"}]},
+            gameweek=1,
+            plan=decision.plan,
+            squad=squad,
+            chip=Chip.BENCH_BOOST,
+        )
+        advice = json.loads(written.read_text())["advice"]
+
+        assert advice["captain"]["id"] == squad.captain.id
+        assert advice["captain"]["xp"] == round(squad.expected_points[squad.captain.id], 2)
+        assert advice["vice_captain"]["id"] == squad.vice_captain.id
+        assert advice["chip"] == "bboost"
+        assert [p["id"] for p in advice["xi"]] == [p.id for p in squad.starting_xi]
+        assert [p["id"] for p in advice["bench"]] == [p.id for p in squad.bench]
+
+    def test_without_a_squad_there_is_no_advice_block(self, rules, tmp_path) -> None:
+        written = write_plan_log(
+            tmp_path,
+            payload={"events": [{"id": 1, "deadline_time": "2026-08-15T10:00:00Z"}]},
+            gameweek=1,
+            plan=_plan(rules).plan,
+        )
+
+        assert "advice" not in json.loads(written.read_text())
 
 
 PAYLOAD = {
