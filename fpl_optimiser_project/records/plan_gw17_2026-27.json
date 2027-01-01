@@ -1,0 +1,67 @@
+{
+ "season": "2026-27",
+ "planned_at_gameweek": 17,
+ "source": "cli_advise --log-forecast",
+ "weeks": [
+  {
+   "gameweek": 17,
+   "transfers": [
+    {
+     "out": "Emersonn",
+     "out_id": 316,
+     "in": "Calvert-Lewin",
+     "in_id": 346
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 18,
+   "transfers": [
+    {
+     "out": "Rudoni",
+     "out_id": 183,
+     "in": "Szoboszlai",
+     "in_id": 368
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 19,
+   "transfers": [
+    {
+     "out": "Raya",
+     "out_id": 1,
+     "in": "Trafford",
+     "in_id": 385
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 20,
+   "transfers": [
+    {
+     "out": "Ajayi",
+     "out_id": 279,
+     "in": "Jacquet",
+     "in_id": 362
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 21,
+   "transfers": [
+    {
+     "out": "Gibbs-White",
+     "out_id": 480,
+     "in": "Wirtz",
+     "in_id": 366
+    }
+   ],
+   "hits": 0
+  }
+ ]
+}
