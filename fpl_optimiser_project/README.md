@@ -181,8 +181,8 @@ player's scoring than the handful of goals he happens to have scored.
 **The planner** looks five gameweeks ahead and executes only the first, re-planning each week.
 This is what stops the squad churning. A one-week planner panics at blank gameweeks — it sees
 half the squad with no fixture, takes four transfers to chase players who do play, pays a
-16-point hit, and churns back the following week. The points this was thought to save were measured
-with a leak; see the backtest below.
+16-point hit, and churns back the following week. Planning five weeks ahead is worth about 72 points
+a season; see the backtest below.
 
 ## Backtest
 
@@ -226,18 +226,24 @@ model selection. Any future change that gains less than ~60 points has not been 
 anything at all.
 
 **The planner rows in that table are too high.** Until 31 December 2026 the backtest let the planner
-see the results of the weeks it was planning over. Fixed, and re-run on three seasons:
+see results, prices and changes of club from the weeks it was planning over. Fixed, and re-run ten
+times a season:
 
 ```
-  net points              2023-24   2024-25   2025-26    mean
-  5-week planner, leak       2222      2280      2273    2258
-  5-week planner, fixed      2088      2077      2116    2094
-  1-week transfers           2137      2209      2079    2142
+  weeks planned ahead        2023-24   2024-25   2025-26    mean   against 5 weeks
+  1 week                      2079      2074      2082    2078    -72 +-23
+  2 weeks                     2120      2105      2144    2123    -28 +-21
+  3 weeks                     2135      2133      2198    2155     +5 +-19
+  5 weeks (default)           2139      2135      2177    2150
+  8 weeks                     2160      2124      2155    2146     -4 +-21
+  12 weeks                    2162      2121      2173    2152     +2 +-23
+  20 weeks                    2143      2116      2150    2136    -14 +-21
+  5 weeks, discount 0.95      2109      2140      2181    2143     -7 +-22
+  20 weeks, discount 0.95     2112      2094      2159    2122    -29 +-24
 ```
 
-So there is no evidence yet that planning ahead beats going week by week, though one run a season is
-too few to say it hurts. The model's ~50 points over the naive baselines came from one-week
-transfers, so that stands.
+Planning five weeks ahead is worth about 72 points a season over going week by week. Anything from
+three to twelve weeks is level with it, and twenty is no better.
 
 ## Measuring the forecast, not the season
 

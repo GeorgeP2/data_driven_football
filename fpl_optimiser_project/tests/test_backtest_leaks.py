@@ -69,6 +69,27 @@ def test_the_plan_never_sees_the_weeks_in_between(rules):
     assert max(gameweek - known for gameweek, known in seen) == 3
 
 
+def test_a_later_price_is_not_known(rules):
+    records = [record(1, gw, price=50 + gw) for gw in range(1, 6)]
+    history = SeasonHistory(records, rules)
+    assert history.view_at(5, known_through=1).pool[0].cost_tenths == 52
+    assert history.view_at(5).pool[0].cost_tenths == 55
+
+
+def test_a_later_move_of_club_is_not_known(rules):
+    old_club, new_club = (_match(28), _match(31)), (_match(30),)
+    records = [record(1, gw, team_id=1 if gw < 4 else 2, team="ARS") for gw in range(1, 6)]
+    records[4] = replace(records[4], opponents=new_club)
+    records += [record(2, gw, team_id=1) for gw in range(1, 5)]
+    records.append(record(2, 5, team_id=1, opponents=old_club))
+    history = SeasonHistory(records, rules)
+
+    ahead = history.view_at(5, known_through=1)
+    assert ahead.teams[1] == ahead.pool[0].team_id == 1
+    assert ahead.fixtures[1] == old_club
+    assert history.view_at(5).fixtures[1] == new_club
+
+
 def test_cards_in_the_weeks_between_are_not_known():
     records = [record(1, gw) for gw in range(1, 6)]
     records[2] = replace(records[2], red_cards=1)

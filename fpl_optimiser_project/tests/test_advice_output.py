@@ -8,10 +8,12 @@ part of the output a reader would take as reasoning.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pytest
-from fpl_optimiser.cli_advise import horizon_value, pair_transfers
+from fpl_optimiser.backtest.chips import Chip
+from fpl_optimiser.backtest.transfers import TransferDecision
+from fpl_optimiser.cli_advise import advised_decision, horizon_value, pair_transfers
 from fpl_optimiser.players import Player
 
 GKP, DEF, MID, FWD = 1, 2, 3, 4
@@ -114,3 +116,37 @@ class TestTheHorizonValue:
 
     def test_a_zero_forecast_player_scores_zero(self) -> None:
         assert horizon_value(self.POINTS)[2] == pytest.approx(0.0)
+
+
+class TestTheSquadShownForAChip:
+    """Live at GW19 2026-27 the advisor said "play the wildcard" over the free-transfer squad."""
+
+    PLANNED = cast(TransferDecision, object())
+    FREE_HIT = cast(TransferDecision, object())
+    WILDCARD = cast(TransferDecision, object())
+    WEEKS: ClassVar[list[int]] = [19, 20, 21, 22, 23]
+
+    def test_a_wildcard_shows_its_own_squad_over_the_whole_horizon(self) -> None:
+        shown, weeks = advised_decision(
+            Chip.WILDCARD, self.PLANNED, self.WEEKS, free_hit=self.FREE_HIT, wildcard=self.WILDCARD
+        )
+
+        assert shown is self.WILDCARD
+        assert weeks == self.WEEKS
+
+    def test_a_free_hit_shows_its_squad_for_this_week_only(self) -> None:
+        shown, weeks = advised_decision(
+            Chip.FREE_HIT, self.PLANNED, self.WEEKS, free_hit=self.FREE_HIT, wildcard=self.WILDCARD
+        )
+
+        assert shown is self.FREE_HIT
+        assert weeks == [19]
+
+    @pytest.mark.parametrize("chip", [None, Chip.BENCH_BOOST, Chip.TRIPLE_CAPTAIN])
+    def test_any_other_choice_keeps_the_free_transfer_plan(self, chip: Chip | None) -> None:
+        shown, weeks = advised_decision(
+            chip, self.PLANNED, self.WEEKS, free_hit=self.FREE_HIT, wildcard=self.WILDCARD
+        )
+
+        assert shown is self.PLANNED
+        assert weeks == self.WEEKS
