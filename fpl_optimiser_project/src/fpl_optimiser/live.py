@@ -43,13 +43,15 @@ ELEMENT_SUMMARY_URL = "https://fantasy.premierleague.com/api/element-summary/{id
 FIXTURES_URL = "https://fantasy.premierleague.com/api/fixtures/"
 ENTRY_PICKS_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/event/{event}/picks/"
 ENTRY_HISTORY_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/history/"
+ENTRY_TRANSFERS_URL = "https://fantasy.premierleague.com/api/entry/{team_id}/transfers/"
 
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "fpl_optimiser" / "live"
 
 _USER_AGENT = "fpl-optimiser/0.1"
 _UNAVAILABLE_STATUSES = frozenset({"i", "s", "u"})
 
-_UNLIMITED_TRANSFER_CHIPS = frozenset({"wildcard", "freehit"})
+_FREE_HIT = "freehit"
+_UNLIMITED_TRANSFER_CHIPS = frozenset({"wildcard", _FREE_HIT})
 """Chips that freeze the allowance: the week's transfers are free, and the count neither drains
 nor accrues. Measured, not assumed — see `free_transfers_for`."""
 
@@ -293,34 +295,26 @@ def load_previous_season(
 MODEL_FROM_GAMEWEEK = 2
 """The first gameweek the model's own forecast is used. Before it, FPL's `ep_next` stands in.
 
-This is not a hedge, it is a measured result. Scored gameweek by gameweek on the rows FPL also
-forecast, over two independently cold-started seasons:
+Rank correlation at GW1, on the players in the game that week:
 
 ```
-             ours   ep_next
-  GW1       0.009     0.468      2025-26  (n=690)
-  GW1       0.027     0.443      2024-25  (n=616)
-  GW2+      ~0.73      ~0.79     both
+                  model   ep_next
+  GW1 (2023-24)    0.42      0.52    n=658
+  GW1 (2024-25)    0.44      0.44    n=616
+  GW1 (2025-26)    0.37      0.47    n=690
 ```
 
-At GW1 the model has nothing but last season's per-90 rates, every one of them shrunk hard
-toward its positional mean — so the pool collapses into near-ties and the ranking carries **no
-signal at all**. 0.009 is not a weak forecast, it is a coin. From GW2 a single round of real
-minutes restores it to ~0.73, and the remaining gap to `ep_next` is small enough that the live
-injury flags — which the backtest cannot see, and which the availability-oracle experiment
-valued far above it — plausibly close it.
-
-So the handover is at GW2, and deliberately no later: there is no crossover after which the
-model pulls ahead, and pretending otherwise would be reading noise. This guards the one
-gameweek where the evidence is overwhelming.
+The model has signal at GW1 but never beats `ep_next` there, and it is not the forecast that picks
+the GW1 squad: that is `forecast/opening.py`. An earlier version of this table gave the model 0.009
+and 0.027. That was a player-id mix-up, not the model; see `docs/gw1-2026-27-findings.md`.
 """
 
 
 def early_season_forecast(payload: dict[str, Any], rules: GameRules) -> dict[int, float]:
     """FPL's own `ep_next`, availability-discounted, keyed by player id.
 
-    What the advisor falls back on before `MODEL_FROM_GAMEWEEK`. It is a weak forecast — coarse
-    and clustered — but at GW1 it is the only one of the two carrying any signal.
+    What the advisor falls back on before `MODEL_FROM_GAMEWEEK`. It is coarse and clustered, but at
+    GW1 it still ranks players at least as well as the model does.
     """
     provider = EpNextProvider()
     return {player.id: provider(player) for player in parse_players(payload, rules)}
@@ -560,19 +554,26 @@ def free_transfers_for(team_id: int, gameweek: int, transfer_rules: TransferRule
     return banked
 
 
+def chips_played(team_id: int, gameweek: int) -> list[tuple[str, int]]:
+    """Each chip you played before `gameweek`, as (FPL name, gameweek it was played)."""
+    payload = _get(ENTRY_HISTORY_URL.format(team_id=team_id))
+    return [
+        (str(chip["name"]), int(chip["event"]))
+        for chip in payload.get("chips", [])
+        if int(chip["event"]) < gameweek
+    ]
+
+
 def fetch_squad(
     team_id: int, gameweek: int, bootstrap: dict[str, Any]
 ) -> tuple[list[int], int, dict[int, int]]:
-    """Your current squad: player ids, bank, and what you paid for each.
+    """The squad you hold after `gameweek`: player ids, bank, and what you paid for each.
 
-    **The purchase prices are estimates.** FPL publishes them only through the authenticated
-    `/my-team/` endpoint; the public picks endpoint gives the players and nothing about what
-    they cost you. So today's market price stands in, which means the sell-on fee is not
-    applied and the planner will believe it has slightly more money than it really does — by
-    half of whatever your squad has risen in value.
+    A free hit lends a squad for one week and hands the old one back, so when one was active in
+    `gameweek` the picks and bank come from the last gameweek before it.
 
-    In practice that is a few tenths of a million, and the recommendation is unlikely to turn
-    on it. If it matters to you, pass the real figures in.
+    The purchase prices come from `purchase_prices_for`, so the planner charges the real
+    sell-on fee rather than selling at market price.
 
     Returns:
         (player ids, bank in tenths, purchase price per player in tenths).
@@ -587,6 +588,13 @@ def fetch_squad(
             f"No squad found for team {team_id} in GW{gameweek}. Check the team id, and note "
             f"that a squad is only public after that gameweek's deadline."
         )
+    if payload.get("active_chip") == _FREE_HIT:
+        logger.info(
+            "GW%d was a free hit, so planning from the squad it reverts to (GW%d).",
+            gameweek,
+            gameweek - 1,
+        )
+        return fetch_squad(team_id, gameweek - 1, bootstrap)
 
     prices = {int(e["id"]): int(e["now_cost"]) for e in bootstrap["elements"]}
     player_ids = [int(p["element"]) for p in picks]
@@ -597,10 +605,61 @@ def fetch_squad(
             f"may have rolled over."
         )
 
-    logger.warning(
-        "Purchase prices are not public, so today's market prices are being used instead. The "
-        "sell-on fee is therefore not applied and the budget is a slight over-estimate."
-    )
-    purchase = {player_id: prices[player_id] for player_id in player_ids}
+    purchase = purchase_prices_for(team_id, player_ids, bootstrap)
     bank = int(payload.get("entry_history", {}).get("bank", 0))
     return player_ids, bank, purchase
+
+
+def purchase_prices_for(
+    team_id: int, player_ids: Sequence[int], bootstrap: dict[str, Any]
+) -> dict[int, int]:
+    """What you paid for each player you hold, in tenths, from public endpoints only.
+
+    The authenticated `/my-team/` endpoint states these directly, but they can be rebuilt
+    without it. A player bought by transfer cost the `element_in_cost` of the latest transfer
+    that brought him in. One held since the entry's first gameweek cost that gameweek's price:
+    `now_cost - cost_change_start` for an entry that started at GW1, otherwise the `value` in
+    his own history for that round.
+
+    Free-hit weeks are skipped, because the squad reverts afterwards and the players it lent
+    leave at no price at all.
+
+    This matters most for a chip. Selling at market price ignores the fee, which is small for
+    one transfer and large for a rebuild: at GW18 2026-27 it made a free hit squad look
+    affordable that was £1.0m over budget.
+    """
+    history = _get(ENTRY_HISTORY_URL.format(team_id=team_id))
+    free_hit_weeks = {
+        int(chip["event"]) for chip in history.get("chips", []) if chip.get("name") == "freehit"
+    }
+    started = min((int(e["event"]) for e in history.get("current", [])), default=1)
+
+    bought: dict[int, int] = {}
+    transfers = _get(ENTRY_TRANSFERS_URL.format(team_id=team_id))
+    for transfer in sorted(transfers, key=lambda t: str(t["time"])):
+        if int(transfer["event"]) not in free_hit_weeks:
+            bought[int(transfer["element_in"])] = int(transfer["element_in_cost"])
+
+    elements = {int(e["id"]): e for e in bootstrap["elements"]}
+    purchase: dict[int, int] = {}
+    for player_id in player_ids:
+        if player_id in bought:
+            purchase[player_id] = bought[player_id]
+            continue
+        element = elements[player_id]
+        if started == 1:
+            purchase[player_id] = int(element["now_cost"]) - int(element["cost_change_start"])
+            continue
+        rows = _get(ELEMENT_SUMMARY_URL.format(id=player_id)).get("history", [])
+        values = [int(r["value"]) for r in rows if int(r["round"]) == started]
+        if values:
+            purchase[player_id] = values[0]
+        else:
+            # No fixture in the entry's first gameweek, so no price on record for it.
+            logger.warning(
+                "No price on record for %s in GW%d; selling at market price instead.",
+                element.get("web_name", player_id),
+                started,
+            )
+            purchase[player_id] = int(element["now_cost"])
+    return purchase

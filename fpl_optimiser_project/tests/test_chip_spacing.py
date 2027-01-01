@@ -33,12 +33,17 @@ def _play_half(first: int, last: int, state: ChipState, **week) -> dict[int, Chi
 
 def test_a_flat_half_plays_every_chip_that_can_be_forced_one_week_apart() -> None:
     played = _play_half(13, 19, ChipState(), **FLAT)
-    assert played == {16: Chip.BENCH_BOOST, 17: Chip.TRIPLE_CAPTAIN, 18: Chip.FREE_HIT}
+    assert played == {
+        16: Chip.BENCH_BOOST,
+        17: Chip.TRIPLE_CAPTAIN,
+        18: Chip.FREE_HIT,
+        19: Chip.WILDCARD,
+    }
 
 
-def test_the_wildcard_keeps_its_floor_even_at_the_deadline() -> None:
+def test_the_wildcard_keeps_its_floor_until_the_last_chance() -> None:
     state = ChipState()
-    _play_half(13, 19, state, **FLAT)
+    _play_half(13, 18, state, **FLAT)
     assert state.available(Chip.WILDCARD, 19)
 
 

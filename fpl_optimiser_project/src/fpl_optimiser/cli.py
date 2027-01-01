@@ -6,9 +6,12 @@ import argparse
 import logging
 import sys
 from pathlib import Path
+from typing import Any
 
 from fpl_optimiser.api import fetch_bootstrap
-from fpl_optimiser.expected_points import EpNextProvider
+from fpl_optimiser.expected_points import EpNextProvider, ExpectedPoints
+from fpl_optimiser.forecast.opening import OpeningProvider, load_last_season
+from fpl_optimiser.live import next_gameweek
 from fpl_optimiser.model import DEFAULT_BENCH_WEIGHTS, BenchWeights
 from fpl_optimiser.optimise import DEFAULT_SOLVER_TIMEOUT_SECONDS, Squad, optimise_squad
 from fpl_optimiser.players import parse_players
@@ -58,6 +61,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="PLAYER_ID",
         help="Player ids that must be in the squad.",
+    )
+    parser.add_argument(
+        "--forecast",
+        choices=("auto", "ep_next", "opening"),
+        default="auto",
+        help=(
+            "Expected-points source. 'opening' uses last season's chances and minutes plus "
+            "price, and is only for picking the GW1 squad; 'ep_next' is FPL's own forecast. "
+            "'auto' (the default) is 'opening' before GW1 and 'ep_next' after."
+        ),
     )
     parser.add_argument(
         "--ignore-availability",
@@ -154,6 +167,17 @@ def format_squad(squad: Squad) -> str:
     return "\n".join(lines)
 
 
+def choose_forecast(
+    payload: dict[str, Any], source: str, *, apply_availability: bool, refresh: bool = False
+) -> ExpectedPoints:
+    """The forecast to pick from: `source`, with "auto" settled by whether GW1 is still to come."""
+    if source == "opening" or (source == "auto" and next_gameweek(payload) == 1):
+        return OpeningProvider(
+            load_last_season(payload, refresh=refresh), apply_availability=apply_availability
+        )
+    return EpNextProvider(apply_availability=apply_availability)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
@@ -166,10 +190,16 @@ def main(argv: list[str] | None = None) -> int:
         payload = fetch_bootstrap(cache_path=args.cache_path, refresh=args.refresh)
         rules = GameRules.from_bootstrap(payload)
         players = parse_players(payload, rules)
+        forecast = choose_forecast(
+            payload,
+            args.forecast,
+            apply_availability=not args.ignore_availability,
+            refresh=args.refresh,
+        )
         squad = optimise_squad(
             players,
             rules,
-            EpNextProvider(apply_availability=not args.ignore_availability),
+            forecast,
             budget_tenths=args.budget,
             bench_weights=(
                 BenchWeights.uniform(args.bench_weight)
@@ -187,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         "Optimised %d players from %d clubs using the '%s' expected-points model",
         len(players),
         len({p.team_id for p in players}),
-        EpNextProvider().name,
+        forecast.name,
     )
     sys.stdout.write(format_squad(squad) + "\n")
     return 0

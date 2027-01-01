@@ -1,5 +1,9 @@
 # Forecast log
 
+> **31 December 2026.** Season totals quoted below for the five-week planner were measured while the
+> backtest could see the weeks it was planning over (`project-notes.md`, "The two leaks"). The live
+> readings are unaffected.
+
 Weekly record of what the live advisor predicted, so the forecast can be calibrated across the
 season instead of judged on whether a captain hauled.
 
@@ -34,7 +38,44 @@ Then, from the repo root, `make sync` to archive the pool log and snapshot to S3
 ```
 PYTHONPATH=src python -m fpl_optimiser.forecast.calibrate   # the forecast, all weeks pooled
 PYTHONPATH=src python -m fpl_optimiser.forecast.score 5     # one week's decision vs actuals
+PYTHONPATH=src python -m fpl_optimiser.forecast.split --team-id <id>   # error, decisions or luck
 ```
+
+Each weekly reading includes the split, which divides the points into four parts:
+
+- **forecast** — what the model expected of the team the advisor picked, after hits.
+- **repeating error** — what the model's misses in earlier weeks said to add. This is the part
+  that can be fixed. It is measured on every player forecast 2+ points, not on the team: at about
+  12 points of luck a week, one team's scores would need some 280 gameweeks to confirm a 2-point
+  error. Only the share the evidence supports is counted, so it is used before it is proven.
+- **decisions** — the fielded team's points less the advisor's. Zero when the advice was followed.
+- **luck** — the rest, meaning "not predictable by us yet". It includes high-scoring weeks and
+  points from auto-subs, which the forecast leaves out.
+
+The split only reports the repeating error; it does not change the advisor's forecasts. A week
+without a saved `plan_gw<NN>` is marked, and its transfers are taken as advised. Plans do not
+record chips, so chips are always taken as advised.
+
+## The full range for each player
+
+`python -m fpl_optimiser.forecast.ranges --team-id <id>` gives the chance of every score, built
+from the same minutes, rates and team ratings as the forecast (`backtest/points_range.py`). It does
+not change the advice.
+
+Its constants come from 2023-24 and 2024-25. Checked on seasons it had not seen, for players
+forecast 2+ points:
+
+| | 2025-26 said | happened | 2026-27 GW8-17 said | happened |
+|---|---|---|---|---|
+| 3+ points | 39% | 41% | 40% | 44% |
+| 5+ | 25% | 25% | 25% | 26% |
+| 10+ | 5.3% | 5.6% | 5.2% | 5.6% |
+| 13+ | 2.1% | 2.1% | 2.0% | 1.8% |
+
+The fifth of players it rated likeliest to reach 10 were given 12% and 11%; 11% and 12% did. It
+beats giving every player with the same average the same range by 1-3% on Brier score, so most of
+what decides a haul is still chance. As a forecast of the average it is no better than the points
+model, which is why the advisor still uses that.
 
 ## What the numbers mean
 
@@ -358,6 +399,274 @@ Found while reading the GW12 advice: the live advisor counted chip deadlines aga
 gameweeks `load_live_history` had built, which stop at the planning horizon. More than five weeks
 before an expiry every threshold was 20% too low. Fixed in `1736bd2`. It had not yet changed any
 advice.
+
+## Sixth reading (GW12 2026-27, scored 2026-11-30)
+
+Scored while FPL still had GW12 flagged `finished: false`. All ten fixtures were played and the
+bonus was in, so the live points were final. `calibrate.py` skips unfinished weeks, so the
+numbers come from a scratch script that calls its own `_actuals`, `_ratio` and `_spearman`
+functions. That script reproduces the GW10 and GW11 figures above exactly. As before, the pooled
+run includes the committed `records/pool_gw0{8,9}` logs.
+
+| | GW10 | GW11 | GW12 | GW8–12 pooled |
+|---|---|---|---|---|
+| overall actual/xP (depth 0) | 1.18 | 1.21 | **1.14** | 1.19 |
+| rank correlation, depth 0 | 0.7797 | 0.7499 | 0.7793 | 0.7617 |
+| vs FPL `ep_next` (depth 0) | 0.7797 vs 0.7510 | 0.7499 vs 0.7152 | 0.7793 vs 0.7580 — **model ahead** | 0.7617 vs 0.7341 |
+| DEF / GKP / FWD / MID actual/xP | 1.18 / 1.14 / 1.27 / 1.17 | 1.13 / 1.26 / 1.30 / 1.24 | **0.98 / 0.96** / 1.46 / 1.21 | 1.17 / 1.16 / 1.26 / 1.20 |
+
+The pooled position ratios are over all depths; the single-week ones are depth 0.
+
+- **The model now leads `ep_next` 6-1.**
+- **DEF and GKP fell below 1 for the first time.** It is one week, and a week in which
+  defences conceded (Gabriel and Konsa scored 1 each in the XI). The pooled DEF figure is now
+  1.17, level with the other positions.
+- **FWD at 1.46 is the highest single-week ratio of any position so far.** The note under the
+  bonus follow-up said any premium-forward gap would sit in the goals term. GW12 does not
+  separate goals from bonus, so this is a pointer, not a finding.
+- **The overall ratio of 1.14 is the lowest yet.** GW12 averaged 46, an ordinary week. The
+  across-the-board under-forecast has narrowed but not closed.
+- **Depth, GW12 only:** 0.779 at +0, 0.726 at +1, 0.685 at +2, 0.653 at +3, 0.601 at +4. Depth
+  +4 (`pool_gw08`) is scored for the first time. +1 and +2 now come from the new model and lose
+  about 0.05 per week. +3 and +4 are from the old model.
+
+### The decisions
+
+**GW12.** Dubravka → Kinsky, free transfer: 6 points against 0 (Dubravka had zero
+availability). `plan_gw11` had Dubravka → Trafford for this week. The re-plan kept the sale but
+changed the buy. Captain Groß, top of the pool at 4.92 xP, scored 2, so 4. Among the 15,
+`ep_next` would have captained Evanilson (8.0) for 14. Haaland (4.07 xP, `ep_next` 2.0) scored 9,
+his first return after three weeks on 2. The fielded XI was the model's best XI from the 15:
+forecast 50.8, actual 47 against a 46 average.
+
+The misses were again at the back. Gabriel and Konsa returned 2 points from 7.7 xP, and
+De Cuyper 2 from 4.60. Mbeumo (0.78 availability) went off at half time and scored 1. Tavernier
+(10), Haaland (9) and Kinsky (6) carried the week. On the bench, Emersonn scored 5 and Ajayi 3,
+so 10 points were left there, counting Raya's 2. Best XI from the 15 in hindsight, with
+Tavernier as captain: 61.
+
+**Plan churn.** Cherki → Doku has now survived three plans: GW14 in `plan_gw11`, GW13 in
+`plan_gw12`, and it is the GW13 advice. Emersonn's sale has also survived, but the buy changed
+from Barry to Calvert-Lewin and the move went from GW13 to GW14, where `plan_gw13` keeps it. The
+defender upgrade went from Silva → Vuskovic to Ajayi → Vuskovic, and is now Ajayi → Muharemović
+for GW16. Raya → Trafford is dropped. Two moves are new in `plan_gw13`: Mbeumo → Gomez (GW15) and
+Evanilson → Isak (GW17).
+
+## Seventh reading (GW13 2026-27, scored 2026-12-04)
+
+GW13 was a midweek round and FPL has it marked finished. The figures come from the same scratch
+script as the sixth reading, so GW13 is broken out the same way, and the pooled run again
+includes the committed `records/pool_gw0{8,9}` logs. The script reproduces the GW10–12 figures
+above.
+
+| | GW11 | GW12 | GW13 | GW8–13 pooled |
+|---|---|---|---|---|
+| overall actual/xP (depth 0) | 1.21 | 1.14 | **1.17** | 1.18 |
+| rank correlation, depth 0 | 0.7499 | 0.7793 | **0.7884** | 0.7662 |
+| vs FPL `ep_next` (depth 0) | 0.7499 vs 0.7152 | 0.7793 vs 0.7580 | 0.7884 vs 0.7497 — **model ahead** | 0.7662 vs 0.7373 |
+| DEF / GKP / FWD / MID actual/xP | 1.13 / 1.26 / 1.30 / 1.24 | 0.98 / 0.96 / 1.46 / 1.21 | **1.38** / 1.03 / 1.10 / 1.07 | 1.21 / 1.13 / 1.23 / 1.17 |
+
+The pooled position ratios are over all depths; the single-week ones are depth 0.
+
+- **The model now leads `ep_next` 7-1**, and 0.7884 is its best single-week rank correlation.
+- **DEF went back up to 1.38**, its highest single week since the defensive-contribution fix.
+  GW12's 0.98 looks like one week of goals conceded, not a correction. This is the position to
+  watch: the bullets have now said "DEF is fixed" and "DEF is not fixed" on alternate weeks.
+- **FWD fell from 1.46 to 1.10**, so GW12 was not the start of a premium-forward gap.
+- **The overall ratio of 1.17, in a 43-average week**, makes six weeks between 1.14 and 1.21.
+  The earlier readings called this an across-the-board under-forecast. It is not one: see the
+  follow-up below.
+- **Depth, GW13 only:** 0.788 at +0, 0.739 at +1, 0.709 at +2, 0.665 at +3, 0.652 at +4. Depths
+  +0 to +3 now all come from the new model. Each is a little higher than for GW12, and the loss is
+  still about 0.04–0.05 per week ahead.
+
+### The decisions
+
+**GW13.** Cherki → Doku, free transfer: 6 points against 0 (Cherki did not play). The move had
+survived three plans before it was made. The fielded XI was the model's best XI from the 15,
+forecast 52.3 with Haaland as captain. Konsa (3.78 xP, no flag) did not play, and Mbeumo came
+on automatically and scored 4.
+
+The captain was Groß (4.03 xP), not the model's choice: he was left over from GW12 because the
+captain was not changed. He scored 3, so 6. Haaland was top of
+the pool at 5.81 xP and scored 8, so following the model would have scored 61, not 56. Among the
+15, `ep_next` would have captained Evanilson (7.8) for 4. Actual 56 against a 43 average.
+
+Rudoni (10), Silva (9), Haaland (8) and Doku (6) carried the week. The misses were Tavernier
+(5.12 xP, 1 point in 28 minutes), Evanilson (4.87, 2) and Gabriel (4.16, 2). On the bench,
+Ajayi scored 4, Raya 2 and Emersonn 2, so 8 points were left there. Best XI from the 15 in
+hindsight, with Rudoni as captain: 66.
+
+The pool log scored here was written on 30 November. A second run on the morning of the
+deadline wrote `plan_gw13` and a pool log to `outputs/forecasts/` instead of `outputs/forecast_log/`.
+That log differs from the scored one on three players (Le Fée, Mazraoui and Alderete), none of
+them in the squad.
+
+### Follow-up: where the under-forecast sits
+
+Every position was above 1 from GW8 to GW11, which the fourth to sixth readings took to mean the
+whole forecast runs about a fifth low. Split by the forecast itself, it does not. Depth 0, GW10–13
+(the new model only), 2,691 rows:
+
+| xP band | rows | actual/xP | `ep_next` actual/ep | played | played 60+ |
+|---|---|---|---|---|---|
+| < 0.5 | 1,380 | 3.49 | 3.67 | 8% | 2% |
+| 0.5–1.5 | 362 | **1.52** | 1.50 | 67% | 25% |
+| 1.5–2.5 | 351 | **1.23** | 1.15 | 89% | 56% |
+| 2.5–3.5 | 412 | 1.00 | 0.90 | 96% | 82% |
+| 3.5–4.5 | 165 | 1.07 | 0.89 | 98% | 87% |
+| ≥ 4.5 | 21 | 1.01 | 0.81 | 100% | 95% |
+
+- **Players the model expects to start are calibrated.** Above 2.5 xP the ratio is 1.00–1.07.
+  These are the players the planner buys, fields and captains.
+- **The gap is in rotation and fringe players.** The 0.5–2.5 bands carry it. `ep_next` shows the
+  same pattern, so this is a hard group to forecast, not just a quirk of this model.
+- **At the top `ep_next` over-forecasts and the model does not.** Its ratio falls to 0.81 above
+  4.5 xP; the model's stays at 1.01.
+
+The backtest seasons show the same shape, and points per minute is not the cause: in every band,
+xP per expected minute matches points per actual minute. The gap is in the minutes.
+`_calibrate` maps the decayed start rate linearly onto 0–0.88. That is right at both ends and
+5–12 points low in between, on both 2025-26 and 2024-25: a raw rate of 0.05 starts 17%, not 5%,
+and 0.45 starts 49%, not 39%. Appearances are short by the same amount, including at the top
+(91% against 0.88).
+
+**Tried and not kept:** a separate line for any player with a raw rate above zero (0.12 + 0.76 ×
+raw for starts, 0.15 + 0.76 × raw for appearances, fitted on 2025-26, zero still mapped to
+zero). It fixed the probabilities: Brier 0.0928 → 0.0913 (2025-26) and 0.0995 → 0.0979 (2024-25,
+held out). It made the points forecast slightly worse: rank correlation 0.742 → 0.740 and 0.723
+→ 0.720, MAE up 0.03 at every position. The season backtest (five-week planner, ±1% jitter, three
+seeds, 2025-26) scored 2284 / 2222 / 2268 (mean 2258) against 2242 / 2283 / 2257 (mean 2261).
+This is the `FLOOR_START_PROBABILITY` lesson again: better-calibrated minutes, no better
+decisions. The fringe under-forecast stays as a known, harmless bias.
+
+## Eighth reading (GW14–16 2026-27, scored 2026-12-22)
+
+GW14 and GW15 were not scored when they finished, so this reading covers all three weeks. FPL
+has GW16 marked finished and checked. The figures come from the same scratch script as the
+seventh reading, again including the committed `records/pool_gw0{8,9}` logs. It reproduces the
+GW11–13 and GW8–13 pooled figures above; the only change is GW13 at +4, now 0.651, not 0.652.
+
+| | GW14 | GW15 | GW16 | GW8–16 pooled |
+|---|---|---|---|---|
+| overall actual/xP (depth 0) | 1.16 | 1.20 | **1.19** | 1.18 |
+| rank correlation, depth 0 | 0.7772 | 0.7418 | **0.7929** | 0.7678 |
+| vs FPL `ep_next` (depth 0) | 0.7772 vs 0.7758 | 0.7418 vs 0.7193 | 0.7929 vs 0.7772 — **model ahead** | 0.7678 vs 0.7437 |
+| DEF / GKP / FWD / MID actual/xP | 1.27 / 1.26 / 1.16 / 1.07 | 1.11 / 1.09 / 1.33 / 1.24 | **1.21** / **0.84** / 1.09 / 1.25 | 1.21 / 1.10 / 1.21 / 1.17 |
+
+The pooled position ratios are over all depths; the single-week ones are depth 0.
+
+- **The model now leads `ep_next` 10-1.** GW14 was the closest week yet, by 0.0014. GW16's
+  0.7929 is the best single week so far, passing GW13's 0.7884.
+- **The overall ratio stayed between 1.16 and 1.20**, so that is nine weeks between 1.14 and
+  1.21. It held in weeks averaging 48, 55 and 68.
+- **Players expected to start are still calibrated.** Split by xP as in the follow-up above,
+  depth 0 over GW14–16: 1.05 at 2.5–3.5 xP and 0.96 at 3.5–4.5, against 0.94 and 0.83 for
+  `ep_next`. The 0.5–1.5 and 1.5–2.5 bands are 1.58 and 1.25, much as before. Above 4.5 xP the
+  ratio is 1.28, but that is 23 rows. The fringe under-forecast is unchanged.
+- **DEF has been above 1.1 four weeks running** (1.38, 1.27, 1.11, 1.21). Pooled it is 1.21,
+  level with FWD and close to the overall 1.18, so it is no longer the outlier it was in September.
+- **GKP fell to 0.84 in GW16.** With only 20 starting goalkeepers a week this is the noisiest
+  position; GW12 was 0.96 and GW14 1.26.
+- **Depth, GW16 only:** 0.793 at +0, 0.730 at +1, 0.693 at +2, 0.658 at +3, 0.656 at +4. The
+  first week ahead costs 0.06 (GW13: 0.05), the next two about 0.035 each, and +4 is no worse than +3.
+
+### The decisions
+
+**GW14.** Mbeumo → Gibbs-White, free transfer: 3 points against 2. The fielded XI was the model's
+best XI from the 15, forecast 53.9 with Haaland as captain. He was top of the pool at 5.93 xP
+and scored 6, so 12. Among the 15, `ep_next` would have captained Gibbs-White (7.0) for 3.
+Actual 51 against a 48 average. Gabriel (10), Rudoni (8) and De Cuyper (6) carried the week. The
+misses were Silva (4.83 xP, 1), Evanilson (4.95, 2) and Doku (4.13, 1 in 24 minutes). On the
+bench, Ajayi scored 8, Kinsky 3, Konsa 3 and Emersonn 2, so 16 points were left there. Best XI
+from the 15 in hindsight, with Gabriel as captain: 64.
+
+**GW15.** Doku → Gomez, free transfer: 11 points against 5, the best move of the three weeks.
+The fielded XI was the model's best XI, forecast 52.9 with Haaland as captain (top of the pool at
+6.39 xP), who scored 6, so 12. `ep_next` would have captained Rudoni (7.5) for 2. Actual 54
+against a 55 average. Gomez (11), Groß (10) and Ajayi (9) carried the week. The misses were
+Kinsky (3.53 xP, 0 in 90 minutes), De Cuyper (4.46, 2), Gibbs-White (4.46, 2) and Gabriel
+(4.19, 2). 5 points were left on the bench. Best XI from the 15 in hindsight, with Gomez as
+captain: 61. `records/gw15` names the captain but does not mark him in its XI, so `score.py`
+scores the recommendation at 48, not the 54 it actually scored.
+
+**GW16.** Konsa → Muharemović, free transfer: 6 points against 1. `plan_gw15` had the buy for
+GW16 with Ajayi as the sale; the re-plan kept the buy and changed the sale. The bench boost was
+played. The fielded XI was the model's best XI, forecast 60.7 with Haaland as captain (top of
+the pool at 6.64 xP), who scored 13, so 26; all 15 were forecast at 71.7. `ep_next` would have
+captained Rudoni (6.4) for 2. Actual 97 against a 68 average. Gomez (16), De Cuyper (14), Haaland
+(13), Silva (10) and Groß (8) carried the week. The misses were Evanilson (5.09 xP, 2), Tavernier
+(4.84, 3), Gibbs-White (4.74, 2) and Gabriel (4.62, 3). The bench boost added 5 against 11.0
+forecast: Kinsky 2, Rudoni 2, Ajayi 1 and Emersonn 0 (did not play). All 15 in hindsight, with
+Gomez as captain: 100.
+
+No `records/gw16` was written: the advisor run on 18 December saved `plan_gw16` and the pool log
+only, so the GW16 chip advice is not on file. The bench boost was the advisor's call (confirmed after
+the week), so GW16 followed the advice in full. `records/gw15` expected one chip a
+week from GW16 through GW19, once chip urgency dropped to zero. On the numbers the call was right
+before the deadline: 11.0 xP from the bench against 6.6 extra from tripling Haaland. In hindsight
+the triple captain would have scored 105, 8 more.
+
+**Plan churn.** From `plan_gw15` to `plan_gw16`: the GW16 sale changed from Ajayi to Konsa, which
+also drops GW18's Konsa → Murillo. Emersonn → Barry moved from GW17 to GW18. Rudoni → Madueke in
+GW19 became Rudoni → Ødegaard in GW17. Two moves are new: Tavernier → Wirtz (GW19) and
+Muharemović → Jacquet (GW20).
+
+## Ninth reading (GW17 2026-27, scored 2026-12-28)
+
+FPL has GW17 marked finished and checked. The figures come from a scratch script built like the
+earlier ones, again including the committed `records/pool_gw0{8,9}` logs. It reproduces the
+GW11–16 figures above, including the GW16 depth line.
+
+| | GW15 | GW16 | GW17 | GW8–17 pooled |
+|---|---|---|---|---|
+| overall actual/xP (depth 0) | 1.20 | 1.19 | **1.20** | 1.19 |
+| rank correlation, depth 0 | 0.7418 | 0.7929 | **0.7985** | 0.7709 |
+| vs FPL `ep_next` (depth 0) | 0.7418 vs 0.7193 | 0.7929 vs 0.7772 | 0.7985 vs 0.7728 — **model ahead** | 0.7709 vs 0.7466 |
+| DEF / GKP / FWD / MID actual/xP | 1.11 / 1.09 / 1.33 / 1.24 | 1.21 / 0.84 / 1.09 / 1.25 | **1.35** / **1.40** / 1.19 / 1.09 | 1.22 / 1.13 / 1.19 / 1.16 |
+
+The pooled position ratios are over all depths; the single-week ones are depth 0.
+
+- **The model now leads `ep_next` 11-1.** GW17's 0.7985 is the best single week so far, passing
+  GW16's 0.7929.
+- **The overall ratio was 1.20**, so that is ten weeks between 1.14 and 1.21. GW17 averaged 60.
+- **Players expected to start are still calibrated.** Depth 0, GW14–17: 1.08 at 2.5–3.5 xP and
+  0.94 at 3.5–4.5, against 0.96 and 0.83 for `ep_next`. GW17 alone was 1.16 and 0.88. The
+  0.5–1.5 and 1.5–2.5 bands are 1.55 and 1.28 over GW14–17, so the fringe under-forecast is
+  unchanged.
+- **DEF has been above 1.1 five weeks running** (1.38, 1.27, 1.11, 1.21, 1.35). Pooled it is
+  1.22, against 1.19 overall.
+- **GKP went from 0.84 to 1.40**, which fits the eighth reading's view that it is the noisiest
+  position. Kinsky's 10 from the bench was part of it.
+- **Depth, GW17 only:** 0.799 at +0, 0.741 at +1, 0.700 at +2, 0.673 at +3, 0.630 at +4. The
+  first week ahead costs 0.06 again. +4 fell 0.04 below +3; in GW16 the two were level.
+
+### The decisions
+
+**GW17.** Emersonn → Calvert-Lewin, free transfer: 2 points against 0. Emersonn was at 58%
+availability and did not play. `plan_gw16` had Rudoni → Ødegaard for GW17. The re-plan sold
+Emersonn instead, and Rudoni's sale moved to GW18. Ødegaard scored 6, and Rudoni did not play.
+
+The triple captain held back in GW16 was played on Haaland, top of the pool at 6.22 xP. He scored
+12, so 36, and the chip added 12 against 6.2 forecast. `ep_next` would also have captained him
+(8.4). The fielded XI was the model's best XI from the 15, forecast 54.5 with Haaland as a normal
+captain, or 60.7 tripled. Actual 63 against a 60 average.
+
+Haaland (36) and De Cuyper (10) carried the week. The other nine starters scored 17 between them.
+The misses were Groß (4.88 xP, 3), Gibbs-White (4.60, 2), Calvert-Lewin (4.45, 2), Gabriel
+(4.42, 2), Silva (4.29, 2) and Gomez (4.23, 2). On the bench, Kinsky scored 10, Ajayi 4 and
+Tavernier 2. Rudoni did not play. That left 16 points on the bench. Best XI from the 15 in
+hindsight, with Kinsky, Ajayi and Tavernier in and Haaland tripled: 75.
+
+No `records/gw17` was written: the advisor run on 26 December saved `plan_gw17` and the pool log
+only, so the GW17 chip advice is not on file. The triple captain was the advisor's call
+(confirmed after the week), so GW17 followed the advice in full.
+
+**Plan churn.** From `plan_gw16` to `plan_gw17`: the GW17 move changed from Rudoni → Ødegaard to
+Emersonn → Calvert-Lewin. That drops GW18's Emersonn → Barry. Rudoni is now sold in GW18, for
+Szoboszlai, not Ødegaard. Szoboszlai scored 10 in GW17. Tavernier → Wirtz (GW19) became
+Gibbs-White → Wirtz (GW21). Muharemović → Jacquet (GW20) became Ajayi → Jacquet. One move is
+new: Raya → Trafford (GW19).
 
 ## Files
 

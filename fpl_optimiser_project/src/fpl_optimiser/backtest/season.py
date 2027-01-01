@@ -224,8 +224,10 @@ class SeasonHistory:
     def view_at(self, gameweek: int, *, known_through: int | None = None) -> GameweekView:
         """The pool, schedule and lagged stats as they stood before the deadline.
 
-        Prices are that gameweek's prices — a player's price is set before their match, so it is
-        pre-deadline information. Points and minutes are strictly from *completed* gameweeks.
+        Prices and clubs are those of the deadline being stood at, the gameweek after
+        `known_through`. Looking several weeks ahead, a price that has not changed yet or a
+        transfer that has not happened yet is not known. Points and minutes are strictly from
+        *completed* gameweeks.
 
         Args:
             known_through: The last gameweek whose results are actually known. Defaults to
@@ -246,6 +248,8 @@ class SeasonHistory:
                 f"known_through={cutoff} for GW{gameweek}"
             )
         completed = [gw for gw in self.gameweeks if gw <= cutoff]
+        today = self._by_gameweek.get(cutoff + 1, current)
+        fixtures_by_team = {r.team_id: r.opponents for r in current.values()}
 
         lagged: dict[int, LaggedStats] = {}
         fixtures: dict[int, tuple[Fixture, ...]] = {}
@@ -253,7 +257,14 @@ class SeasonHistory:
         days_rest: dict[int, float] = {}
         pool: list[Player] = []
 
-        for player_id, record in current.items():
+        for player_id, upcoming in current.items():
+            record = today.get(player_id, upcoming)
+            # A player who changes club in between is still at the old one, with its fixtures.
+            opponents = (
+                upcoming.opponents
+                if record.team_id == upcoming.team_id
+                else fixtures_by_team.get(record.team_id, ())
+            )
             history = [
                 self._by_gameweek[gw][player_id]
                 for gw in completed
@@ -276,14 +287,14 @@ class SeasonHistory:
             lagged[player_id] = stats
             # The schedule is pre-deadline information; the goals attached to it are not, and
             # nothing downstream is permitted to read them.
-            fixtures[player_id] = record.opponents
+            fixtures[player_id] = opponents
             teams[player_id] = record.team_id
 
             # How much rest has this club actually had? The gameweek number will not tell you:
             # a Thursday night in Europe is invisible to FPL, and it is exactly what gets a
             # starter rested on the Sunday.
-            if self._calendar is not None and record.opponents:
-                kickoff = record.opponents[0].kickoff
+            if self._calendar is not None and opponents:
+                kickoff = opponents[0].kickoff
                 if kickoff is not None:
                     rest = self._calendar.rest_before(record.team_name, kickoff)
                     if rest is not None:
@@ -319,10 +330,9 @@ class SeasonHistory:
             team_ratings=self.ratings_before(cutoff + 1),
             teams=teams,
             days_rest=days_rest,
-            # Suspensions read `gameweek`, not the cutoff, deliberately. A ban is served against
-            # fixtures, and the unplayed gameweeks in between carry a real schedule with zero
-            # cards — so counting them serves the ban down correctly and invents no new ones.
-            suspended=suspensions_at(self._records_by_player, gameweek),
+            # Suspensions need both. A ban is served against fixtures, so the gameweeks in
+            # between count; the cards shown in them are not known yet, so those do not.
+            suspended=suspensions_at(self._records_by_player, gameweek, known_through=cutoff),
         )
 
 

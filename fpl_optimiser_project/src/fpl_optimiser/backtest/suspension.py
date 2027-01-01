@@ -86,7 +86,9 @@ class Suspension:
         return 1.0 - RED_CARD_BAN_SERVED if self.probable_matches else 1.0
 
 
-def suspension_at(records: Sequence[GameweekRecord], gameweek: int) -> Suspension:
+def suspension_at(
+    records: Sequence[GameweekRecord], gameweek: int, *, known_through: int | None = None
+) -> Suspension:
     """What ban, if any, this player is serving in `gameweek`.
 
     Args:
@@ -94,6 +96,8 @@ def suspension_at(records: Sequence[GameweekRecord], gameweek: int) -> Suspensio
             are read — a ban is earned by cards already shown, so this needs no lookahead. A card
             picked up *during* a gameweek cannot bench the player in that same gameweek, and
             reading it would be leaking the result into the team sheet.
+        known_through: The last gameweek whose cards are known. Later ones still count as matches
+            for serving a ban, but planning ahead must not see the cards shown in them.
     """
     completed = sorted((r for r in records if r.gameweek < gameweek), key=lambda r: r.gameweek)
 
@@ -104,6 +108,7 @@ def suspension_at(records: Sequence[GameweekRecord], gameweek: int) -> Suspensio
 
     for record in completed:
         fixtures = record.fixture_count
+        cards_known = known_through is None or record.gameweek <= known_through
 
         # Serve any outstanding ban against this gameweek's fixtures. A player banned for two
         # matches who then has a double gameweek serves both at once. Yellow bans are served
@@ -114,6 +119,8 @@ def suspension_at(records: Sequence[GameweekRecord], gameweek: int) -> Suspensio
         probable -= served_probable
 
         team_matches += fixtures
+        if not cards_known:
+            continue
 
         before = yellows
         yellows += record.yellow_cards
@@ -128,12 +135,15 @@ def suspension_at(records: Sequence[GameweekRecord], gameweek: int) -> Suspensio
 
 
 def suspensions_at(
-    records_by_player: dict[int, list[GameweekRecord]], gameweek: int
+    records_by_player: dict[int, list[GameweekRecord]],
+    gameweek: int,
+    *,
+    known_through: int | None = None,
 ) -> dict[int, Suspension]:
     """Every player serving a ban this gameweek."""
     suspended = {}
     for player_id, records in records_by_player.items():
-        ban = suspension_at(records, gameweek)
+        ban = suspension_at(records, gameweek, known_through=known_through)
         if ban.total_matches > 0:
             suspended[player_id] = ban
     return suspended
