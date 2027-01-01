@@ -16,7 +16,9 @@ sample (it is exactly the players the model rates highest).
 
 It also writes `records/plan_gw<NN>_<season>.json` — the planned transfers for every week of
 the horizon. Only the first week is executed, but a move made as the first step of a chain
-(selling cheap now to fund a bigger buy later) needs the rest of the plan to explain it. And it
+(selling cheap now to fund a bigger buy later) needs the rest of the plan to explain it. The
+same file records the advice for the deadline (captain, vice, XI, bench and chip), so the
+armband call can be checked after the deadline instead of rebuilt from the pool log. And it
 saves the `bootstrap-static` the run saw to `outputs/snapshots/`, because FPL overwrites injury
 flags in place and this is the only way a history of them comes to exist.
 
@@ -364,7 +366,7 @@ advice.
 | `outputs/forecast_log/pool_gw<NN>_<season>.json` | Forecast for every player, every horizon week. Generated; archived to S3. |
 | `outputs/snapshots/bootstrap_gw<NN>_<season>_<utc>.json.gz` | The API payload the run planned from. Generated; archived to S3. |
 | `records/gw<NN>_<season>.json` | The decision: XI, captain, transfers, counterfactuals. Hand-written; committed. |
-| `records/plan_gw<NN>_<season>.json` | The planned transfers for every week of the horizon. Only week one is executed; the rest record why. Generated; committed. |
+| `records/plan_gw<NN>_<season>.json` | The planned transfers for every week of the horizon (only week one is executed; the rest record why), and from GW14 the `advice` for the deadline: captain, vice, XI, bench and chip, with xP. Generated; committed. |
 | `calibrate.py` | Scores every pool log against actuals. |
 | `score.py` | Scores one week's decision, and flags if the fielded XI differed. |
 

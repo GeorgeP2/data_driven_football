@@ -395,14 +395,42 @@ def write_forecast_log(
     return destination
 
 
+def advice_record(squad: Squad, chip: Chip | None) -> dict[str, Any]:
+    """The team to set for this deadline, with each player's expected points."""
+
+    def entry(player: Player) -> dict[str, Any]:
+        return {
+            "name": player.name,
+            "id": player.id,
+            "position": player.position,
+            "xp": round(float(squad.expected_points[player.id]), 2),
+        }
+
+    return {
+        "captain": entry(squad.captain),
+        "vice_captain": entry(squad.vice_captain),
+        "chip": chip.value if chip is not None else None,
+        "formation": squad.formation,
+        "xi": [entry(player) for player in squad.starting_xi],
+        "bench": [entry(player) for player in squad.bench],
+        "expected_points": round(squad.starting_expected_points, 2),
+    }
+
+
 def write_plan_log(
     directory: Path,
     *,
     payload: Mapping[str, Any],
     gameweek: int,
     plan: Sequence[PlannedGameweek],
+    squad: Squad | None = None,
+    chip: Chip | None = None,
 ) -> Path:
     """Record the whole planned path, so a move made as the first step of a chain keeps its reason.
+
+    With `squad`, the advice for this deadline is recorded too: captain, vice, XI, bench and
+    chip. Without it the captain call survived only in prose, and could not be checked after
+    the deadline or scored.
 
     Next week's plan is solved from scratch and may abandon the chain — which is correct, the
     cash is still there to spend — but comparing consecutive logs is the only way to see how
@@ -429,6 +457,7 @@ def write_plan_log(
                 "planned_at_gameweek": gameweek,
                 "source": "cli_advise --log-forecast",
                 "weeks": weeks,
+                **({"advice": advice_record(squad, chip)} if squad is not None else {}),
             },
             indent=1,
             ensure_ascii=False,
@@ -582,11 +611,8 @@ def main(argv: list[str] | None = None) -> int:
             ),
         )
 
-        if args.log_forecast is not None:
-            written = write_plan_log(
-                args.records_dir, payload=payload, gameweek=gameweek, plan=decision.plan
-            )
-            logger.info("Plan over %d gameweek(s) logged to %s", len(decision.plan), written)
+        # Kept before a free hit can replace `decision`: the plan is what the chip sets aside.
+        plan = decision.plan
 
         chip = None
         chip_reason = ""
@@ -647,6 +673,17 @@ def main(argv: list[str] | None = None) -> int:
                 # Show the squad the chip lends for the week, not the plan it sets aside.
                 decision = free_hit
                 weeks = [gameweek]
+
+        if args.log_forecast is not None:
+            written = write_plan_log(
+                args.records_dir,
+                payload=payload,
+                gameweek=gameweek,
+                plan=plan,
+                squad=decision.squad,
+                chip=chip,
+            )
+            logger.info("Plan and advice logged to %s", written)
 
     except (RuntimeError, ValueError) as exc:
         raise SystemExit(f"fpl-advise: {exc}") from exc
