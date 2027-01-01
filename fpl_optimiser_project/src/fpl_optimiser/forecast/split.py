@@ -15,7 +15,7 @@ error is estimated from every player the model expects to play, about 200 a week
 share the evidence supports is applied. Waiting for significance would mean never acting.
 
 The advisor's team is rebuilt from the previous squad, the saved plan's transfers and the logged
-forecast. Plans do not record chips, so the chip that was played counts as the advisor's.
+forecast. Chips are not compared: the one that was played counts as the advisor's.
 """
 
 from __future__ import annotations

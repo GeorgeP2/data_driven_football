@@ -53,8 +53,8 @@ Each weekly reading includes the split, which divides the points into four parts
   points from auto-subs, which the forecast leaves out.
 
 The split only reports the repeating error; it does not change the advisor's forecasts. A week
-without a saved `plan_gw<NN>` is marked, and its transfers are taken as advised. Plans do not
-record chips, so chips are always taken as advised.
+without a saved `plan_gw<NN>` is marked, and its transfers are taken as advised. Chips are
+always taken as advised.
 
 ## The full range for each player
 
@@ -675,7 +675,7 @@ new: Raya → Trafford (GW19).
 | `outputs/forecast_log/pool_gw<NN>_<season>.json` | Forecast for every player, every horizon week. Generated; archived to S3. |
 | `outputs/snapshots/bootstrap_gw<NN>_<season>_<utc>.json.gz` | The API payload the run planned from. Generated; archived to S3. |
 | `records/gw<NN>_<season>.json` | The decision: XI, captain, transfers, counterfactuals. Hand-written; committed. |
-| `records/plan_gw<NN>_<season>.json` | The planned transfers for every week of the horizon (only week one is executed; the rest record why), and from GW14 the `advice` for the deadline: captain, vice, XI, bench and chip, with xP. Generated; committed. |
+| `records/plan_gw<NN>_<season>.json` | The planned transfers for every week of the horizon (only week one is executed; the rest record why), and from GW20 the `advice` for the deadline: captain, vice, XI, bench and chip, with xP. Generated; committed. |
 | `calibrate.py` | Scores every pool log against actuals. |
 | `score.py` | Scores one week's decision, and flags if the fielded XI differed. |
 

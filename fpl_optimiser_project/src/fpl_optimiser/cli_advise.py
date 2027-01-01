@@ -641,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
             bench_weights=bench_weights,
         )
 
-        # Kept before a free hit can replace `decision`: the plan is what the chip sets aside.
+        # Kept in case a free hit replaces `decision`: the squad it sets aside comes back next week.
         plan = decision.plan
 
         chip = None
@@ -720,6 +720,8 @@ def main(argv: list[str] | None = None) -> int:
             decision, weeks = advised_decision(
                 chip, decision, weeks, free_hit=free_hit, wildcard=wildcard
             )
+            if chip is Chip.WILDCARD:
+                plan = decision.plan  # a wildcard squad is kept, so its plan is the one to follow
 
         if args.log_forecast is not None:
             written = write_plan_log(
