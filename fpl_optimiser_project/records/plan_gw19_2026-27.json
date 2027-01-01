@@ -1,0 +1,103 @@
+{
+ "season": "2026-27",
+ "planned_at_gameweek": 19,
+ "source": "wildcard squad keeping Haaland, as played",
+ "weeks": [
+  {
+   "gameweek": 19,
+   "transfers": [
+    {
+     "out": "Muharemović",
+     "out_id": 334,
+     "in": "Thomas",
+     "in_id": 173
+    },
+    {
+     "out": "Ajayi",
+     "out_id": 279,
+     "in": "O'Nien",
+     "in_id": 539
+    },
+    {
+     "out": "Tavernier",
+     "out_id": 68,
+     "in": "Ødegaard",
+     "in_id": 15
+    },
+    {
+     "out": "Gomez",
+     "out_id": 127,
+     "in": "Szoboszlai",
+     "in_id": 368
+    },
+    {
+     "out": "Rudoni",
+     "out_id": 183,
+     "in": "Hinshelwood",
+     "in_id": 123
+    },
+    {
+     "out": "Calvert-Lewin",
+     "out_id": 346,
+     "in": "Isak",
+     "in_id": 379
+    },
+    {
+     "out": "Evanilson",
+     "out_id": 79,
+     "in": "Ezenwata",
+     "in_id": 693
+    }
+   ],
+   "hits": 0,
+   "chip": "wildcard"
+  },
+  {
+   "gameweek": 20,
+   "transfers": [],
+   "hits": 0
+  },
+  {
+   "gameweek": 21,
+   "transfers": [
+    {
+     "out": "De Cuyper",
+     "out_id": 115,
+     "in": "Jacquet",
+     "in_id": 362
+    },
+    {
+     "out": "Gibbs-White",
+     "out_id": 480,
+     "in": "Kluivert",
+     "in_id": 70
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 22,
+   "transfers": [
+    {
+     "out": "Ezenwata",
+     "out_id": 693,
+     "in": "Calvert-Lewin",
+     "in_id": 346
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 23,
+   "transfers": [
+    {
+     "out": "Gabriel",
+     "out_id": 4,
+     "in": "De Cuyper",
+     "in_id": 115
+    }
+   ],
+   "hits": 0
+  }
+ ]
+}
