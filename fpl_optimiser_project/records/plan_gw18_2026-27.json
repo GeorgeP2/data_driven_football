@@ -1,0 +1,66 @@
+{
+ "season": "2026-27",
+ "planned_at_gameweek": 18,
+ "source": "cli_advise --log-forecast",
+ "weeks": [
+  {
+   "gameweek": 18,
+   "transfers": [
+    {
+     "out": "Rudoni",
+     "out_id": 183,
+     "in": "Ahoka",
+     "in_id": 613
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 19,
+   "transfers": [
+    {
+     "out": "Evanilson",
+     "out_id": 79,
+     "in": "Isak",
+     "in_id": 379
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 20,
+   "transfers": [],
+   "hits": 0
+  },
+  {
+   "gameweek": 21,
+   "transfers": [
+    {
+     "out": "Gibbs-White",
+     "out_id": 480,
+     "in": "Szoboszlai",
+     "in_id": 368
+    },
+    {
+     "out": "Gomez",
+     "out_id": 127,
+     "in": "Hinshelwood",
+     "in_id": 123
+    }
+   ],
+   "hits": 0
+  },
+  {
+   "gameweek": 22,
+   "transfers": [
+    {
+     "out": "De Cuyper",
+     "out_id": 115,
+     "in": "Mukiele",
+     "in_id": 533
+    }
+   ],
+   "hits": 0
+  }
+ ]
+}
