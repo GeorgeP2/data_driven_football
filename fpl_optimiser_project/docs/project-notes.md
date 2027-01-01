@@ -8,8 +8,8 @@ them. For how to run the tools, see the project `README.md`; this is the enginee
 > regression tests in `tests/test_backtest_leaks.py`:
 >
 > 1. **Planning ahead.** The five-week planner was handed the results of the weeks it was planning
->    over, cards included. It was worth about 160 points a season, and every figure below from a
->    planner longer than one week was measured with it.
+>    over, cards included, and their prices and clubs. It was worth about 160 points a season, and
+>    figures below from a planner longer than one week were measured with it unless they say not.
 > 2. **The FPL benchmark.** The archive's copy of `ep_next` was saved after the matches from GW2 on.
 >
 > The live advisor was never affected: it has no future to read. See "The two leaks" below.
@@ -67,7 +67,7 @@ honestly.
 | Component | File | Verdict |
 |---|---|---|
 | CP-SAT squad optimiser | `optimise.py`, `model.py` | Exact, fast, done |
-| Multi-gameweek transfer planner | `backtest/planner.py` | Not shown to help: the +105 was the leak |
+| Multi-gameweek transfer planner | `backtest/planner.py` | **About +72 pts** over one-week planning (was +105, with the leak) |
 | Expected-points model | `backtest/points_model.py` | Beats FPL's forecast (see below) |
 | Minutes model + calibration | `backtest/points_model.py` | The bottleneck; calibrated |
 | Team strength from xG | `backtest/strength.py` | Small MAE gain, neutral on rank |
@@ -104,21 +104,38 @@ scored 0.868.
 
 ### The two leaks
 
-**Planning ahead.** Season totals at a 6-second solver limit, one run each:
+**Planning ahead.** The planner was given the results of the weeks it was planning over, which was
+worth about 160 points a season. It was also shown later prices and later changes of club, which
+grows with the number of weeks planned. The first re-run after fixing the results had neither the
+price fix nor a solver that finished in time, and wrongly suggested planning ahead was worth nothing.
+
+Measured properly on 31 December 2026: ten runs a season, each with the forecast jittered by 1%, every
+plan solved to within about 0.2 points of the best possible (up to 5.5 for some 20-week plans), and no
+chips or injury news. The margins are two standard errors.
 
 ```
-  net points              2023-24   2024-25   2025-26    mean
-  5-week planner, leak       2222      2280      2273    2258
-  5-week planner, fixed      2088      2077      2116    2094
-  1-week transfers           2137      2209      2079    2142
+  weeks planned ahead        2023-24   2024-25   2025-26    mean   against 5 weeks
+  1 week                      2079      2074      2082    2078    -72 +-23
+  2 weeks                     2120      2105      2144    2123    -28 +-21
+  3 weeks                     2135      2133      2198    2155     +5 +-19
+  5 weeks (default)           2139      2135      2177    2150
+  8 weeks                     2160      2124      2155    2146     -4 +-21
+  12 weeks                    2162      2121      2173    2152     +2 +-23
+  20 weeks                    2143      2116      2150    2136    -14 +-21
+  5 weeks, discount 0.95      2109      2140      2181    2143     -7 +-22
+  20 weeks, discount 0.95     2112      2094      2159    2122    -29 +-24
 ```
 
-With the leak gone, planning five weeks ahead lost to going week by week in two seasons of three.
-One run per season with about 30 points of noise in each is not enough to say it hurts, only that
-there is no evidence it helps. Two things could be holding it back: the 6-second limit (the live
-advisor allows 30), and a forecast that runs 13-15% high on the best players three and four weeks
-out. Nothing has been changed in the live advisor. Settings tuned on the five-week backtest
-(discount, hit penalty, bench weights) need measuring again before they are trusted.
+**Planning five weeks ahead is worth about 72 points a season over going week by week.** From three
+weeks to twelve there is no measurable difference, so the default stays at five. Twenty weeks is no
+better, even though the replay knows when postponed matches were eventually played, which favours
+long plans; giving later weeks more weight does not rescue it. Other settings tuned on the leaky
+backtest (hit penalty, bench weights) have not been measured again.
+
+**The planner's solver.** CP-SAT often used its whole 30 seconds on a five-week plan without proving
+it best, and left up to 30 points unfound at 20 weeks and 15 seconds. The same problem written as a
+linear program and given to HiGHS (`scipy.optimize.milp`) is proven in a few seconds.
+`tests/test_planner_exact.py` checks it against every possible plan on small games.
 
 **The FPL benchmark.** Among players who played, the archive's number tracked the result of its own
 gameweek at 0.54-0.59 where values logged live before the deadline manage 0.17. `ep_next` is close
@@ -273,8 +290,8 @@ until the leak was found.)
 - **Suspensions.** Deterministic within the yellow-card cutoff (96% precision); red cards
   discounted not excluded (85%, appealable). Removes ~56 confident "ghost" starters a season. Needs
   no backtest to justify — a banned player scores zero.
-- ~~**The planning horizon.** 1→3 weeks +73, 3→5 weeks +26.~~ Measured with the leak; see "The two
-  leaks".
+- ~~**The planning horizon.** 1→3 weeks +73, 3→5 weeks +26.~~ Measured with the leak. Without
+  it, five weeks is worth about 72 points over one and level with three; see "The two leaks".
 - **Minutes calibration.** The model claimed 98% start probability when 86% started. Capping at the
   measured ceiling (0.88) improved MAE, Brier *and* rank correlation.
 
@@ -309,10 +326,8 @@ Ranked by expected value, given everything above.
 
 ### Explicitly not worth doing
 
-- **MCTS / deeper tree search.** Depth is exhausted: 5→8 weeks extrapolates to inside the noise
-  band, because the planner discounts future weeks (forecast decays) and the squad solve is already
-  optimal at each step. We are evaluation-limited. (Confirm cheaply by running horizon 8 once; if it
-  beats 5 by >30 points, revisit.)
+- **MCTS / deeper tree search.** Depth is exhausted: 8, 12 and 20 weeks were measured and none beats 5
+  (see "The two leaks"). We are evaluation-limited.
 - **More scoring-model components.** xG, BPS, DC are in and collectively near their ceiling. The gap
   to perfect is *availability*, not scoring.
 

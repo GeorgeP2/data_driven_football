@@ -307,8 +307,17 @@ def build_squad(
 ) -> Squad:
     """Read the solved variables back into a `Squad`."""
     selected = [p for p in pool if solver.Value(variables.in_squad[p.id])]
-    starters = [p for p in selected if solver.Value(variables.in_xi[p.id])]
-    benched = [p for p in selected if not solver.Value(variables.in_xi[p.id])]
+    return arrange_squad(
+        selected, {p.id for p in selected if solver.Value(variables.in_xi[p.id])}, points
+    )
+
+
+def arrange_squad(
+    selected: Sequence[Player], starting_ids: set[int], points: dict[int, float]
+) -> Squad:
+    """Lay out a chosen fifteen as a `Squad`: captain, team-sheet order and bench order."""
+    starters = [p for p in selected if p.id in starting_ids]
+    benched = [p for p in selected if p.id not in starting_ids]
 
     def by_points(candidates: Iterable[Player]) -> list[Player]:
         return sorted(candidates, key=lambda p: (-points[p.id], p.id))
